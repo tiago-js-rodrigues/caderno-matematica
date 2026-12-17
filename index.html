@@ -1,0 +1,2836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Math Notebook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper-bg: #F3EFE3;
+      --paper-hline: #DFD8C5;
+      --paper-vline: rgba(223, 216, 197, 0.35);
+      --margin-line: rgba(214, 118, 118, 0.28);
+      --graphite-ink: #2B2B2B;
+      --pen-blue: #1E3F7A;
+      --pencil-rule: #575E62;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Kalam', 'Patrick Hand', cursive, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--paper-bg);
+      color: var(--graphite-ink);
+      overscroll-behavior-y: contain;
+    }
+
+    /* Warm cream ruled notebook paper (subtle horizontal notebook lines, no nested squares) */
+    .notebook-sheet {
+      background-color: var(--paper-bg);
+      background-image:
+        linear-gradient(to bottom, transparent 27px, var(--paper-hline) 28px),
+        linear-gradient(to right, var(--paper-vline) 1px, transparent 1px);
+      background-size: 100% 28px, 28px 28px;
+      position: relative;
+    }
+
+    .notebook-sheet::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 22px;
+      width: 1.5px;
+      background-color: var(--margin-line);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .graphite-ink {
+      color: var(--graphite-ink);
+    }
+
+    .pen-ink {
+      color: var(--pen-blue);
+    }
+
+    /* Borderless / subtle pencil-underlined fields slightly clearer than paper */
+    .nb-spot {
+      background: rgba(255, 255, 255, 0.52);
+      border: none;
+      border-bottom: 1.5px solid rgba(87, 94, 98, 0.22);
+      border-radius: 6px;
+      color: var(--pen-blue);
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+
+    .nb-spot:hover {
+      background: rgba(255, 255, 255, 0.70);
+    }
+
+    .nb-spot.active-spot {
+      background: rgba(255, 255, 255, 0.90);
+      border-bottom-color: rgba(30, 63, 122, 0.65);
+      box-shadow: 0 0 0 2.5px rgba(30, 63, 122, 0.20);
+    }
+
+    .nb-spot.active-spot::after {
+      content: '';
+      display: inline-block;
+      width: 1.5px;
+      height: 0.85em;
+      background-color: currentColor;
+      margin-left: 1px;
+      animation: caretBlink 1s step-end infinite;
+    }
+
+    /* Subtle carry/borrow spots */
+    .nb-carry {
+      background: rgba(255, 255, 255, 0.38);
+      border-bottom-color: rgba(87, 94, 98, 0.15);
+      border-radius: 5px;
+      font-size: 0.92rem;
+      color: #2B549A;
+    }
+
+    /* TIER 1: Vivid Red when Final Result is wrong */
+    .nb-spot.err-vivid {
+      color: #C62828 !important;
+      background: rgba(198, 40, 40, 0.14) !important;
+      border-bottom: 2px solid #C62828 !important;
+    }
+
+    /* TIER 2: Softer, Greyer Red when Result is right, but Working Step has an error */
+    .nb-spot.err-soft {
+      color: #9A5B5B !important;
+      background: rgba(154, 91, 91, 0.13) !important;
+      border-bottom: 2px solid #9A5B5B !important;
+    }
+
+    /* Subtle right-result confirmation accent */
+    .nb-spot.ok-result {
+      color: #2E6B3E;
+      border-bottom-color: rgba(46, 107, 62, 0.55);
+    }
+
+    @keyframes caretBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* Handwritten pencil lines (fraction bars, vertical sums, MMC line, division chave) */
+    .pencil-hbar {
+      height: 2px;
+      background-color: var(--pencil-rule);
+      border-radius: 999px;
+      opacity: 0.85;
+    }
+
+    .pencil-vbar {
+      width: 2px;
+      background-color: var(--pencil-rule);
+      border-radius: 999px;
+      opacity: 0.85;
+    }
+
+    /* Brazilian division chave |____ */
+    .division-chave {
+      border-left: 2px solid var(--pencil-rule);
+      border-bottom: 2px solid var(--pencil-rule);
+      border-bottom-left-radius: 3px;
+    }
+
+    /* Soft translucent keypad buttons without heavy borders */
+    .pad-spot {
+      background: rgba(255, 255, 255, 0.54);
+      border-radius: 10px;
+      color: var(--graphite-ink);
+      user-select: none;
+      transition: transform 0.06s ease, background-color 0.12s ease;
+    }
+
+    .pad-spot:hover {
+      background: rgba(255, 255, 255, 0.74);
+    }
+
+    .pad-spot:active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(87, 94, 98, 0.25);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="notebook-sheet w-full h-[100dvh] flex flex-col items-center overflow-hidden">
+
+  <!-- Open Full-Height Minimalist Notebook Container -->
+  <div class="w-full max-w-xl h-full flex flex-col relative z-10">
+
+    <!-- Top Bar Controls directly on the paper -->
+    <header class="px-4 pt-2.5 pb-1.5 flex items-center justify-between gap-1.5 shrink-0 select-none flex-wrap">
+      <!-- Left: Problems loader button -->
+      <button id="openProblemsBtn" type="button"
+        class="text-lg font-bold graphite-ink opacity-85 hover:opacity-100 px-2.5 py-1 rounded-lg bg-white/45 hover:bg-white/75 transition flex items-center gap-1">
+        <span>✎</span>
+        <span>Problems</span>
+      </button>
+
+      <!-- Center: ← Counter → -->
+      <div class="flex items-center gap-1.5">
+        <button id="prevBtn" type="button" aria-label="Previous Problem"
+          class="w-8 h-8 rounded-lg bg-white/45 hover:bg-white/75 text-xl font-bold graphite-ink flex items-center justify-center disabled:opacity-30 transition">
+          ←
+        </button>
+        <div class="flex items-center gap-1 px-1.5">
+          <span id="problemCounter" class="text-xl font-bold graphite-ink tracking-wide">1 / 5</span>
+          <span id="solvedBadge" class="hidden text-base font-bold text-emerald-700">✓</span>
+        </div>
+        <button id="nextBtn" type="button" aria-label="Next Problem"
+          class="w-8 h-8 rounded-lg bg-white/45 hover:bg-white/75 text-xl font-bold graphite-ink flex items-center justify-center transition">
+          →
+        </button>
+      </div>
+
+      <!-- Right: MMC (for fractions), Check, and ✕ Clear/Reset -->
+      <div class="flex items-center gap-1.5">
+        <button id="mmcToggleBtn" type="button"
+          class="hidden px-3 py-1 rounded-full text-lg font-bold pen-ink bg-white/60 hover:bg-white/85 active:scale-95 transition">
+          MMC
+        </button>
+
+        <button id="topCheckBtn" type="button"
+          class="px-3.5 py-1 rounded-xl bg-white/75 hover:bg-white/95 active:scale-95 pen-ink text-lg font-bold transition">
+          Check
+        </button>
+
+        <button id="topResetBtn" type="button" title="Clear current page entries" aria-label="Clear current problem entries"
+          class="w-8 h-8 rounded-full hover:bg-white/60 active:bg-white/85 text-lg font-bold graphite-ink opacity-75 hover:opacity-100 flex items-center justify-center transition">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Open Scrollable Notebook Workspace -->
+    <main id="workspaceScroll" class="flex-1 overflow-y-auto px-7 pt-3 pb-4 flex flex-col">
+
+      <!-- Main Mounted Problem & Direct Working Steps Area -->
+      <div id="directProblemArea" class="py-3 flex flex-col items-start justify-center min-h-[155px]">
+        <!-- Populated dynamically based on problem type -->
+      </div>
+
+      <!-- Borderless Brazilian MMC Simultaneous Decomposition Table (Toggled via MMC button) -->
+      <div id="mmcSection" class="hidden mt-4 pt-1 self-start">
+        <div class="flex items-center gap-3 mb-1">
+          <span class="text-base font-bold graphite-ink opacity-70 tracking-wide">MMC (working steps)</span>
+          <button id="hideMmcBtn" type="button" class="text-sm graphite-ink opacity-50 hover:opacity-95">hide ×</button>
+        </div>
+        <div id="mmcTableMount" class="inline-flex flex-col">
+          <!-- Populated dynamically: N left fields separated by commas | 1 right factor field + MMC = [ ] -->
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Handwritten Three-Tier Feedback + Bottom Action Row + Built-In Touch Math Keypad -->
+    <footer class="px-4 pt-1 pb-2.5 shrink-0 select-none">
+
+      <!-- Clean Handwritten Feedback Banner directly on paper (never reveals the answer) -->
+      <div class="min-h-[34px] flex items-center justify-center text-center px-2 mb-1">
+        <p id="feedbackMsg" class="text-lg sm:text-xl font-bold leading-snug transition-opacity duration-150 opacity-0"></p>
+      </div>
+
+      <!-- Convenient Thumb Check & Navigation Row -->
+      <div class="flex items-center justify-center gap-2.5 mb-2 max-w-sm mx-auto">
+        <button id="footerPrevBtn" type="button" aria-label="Previous Problem"
+          class="w-11 h-10 rounded-xl pad-spot text-xl font-bold flex items-center justify-center disabled:opacity-30">
+          ←
+        </button>
+
+        <button id="checkBtn" type="button"
+          class="flex-1 h-10 rounded-xl bg-white/75 hover:bg-white/95 active:scale-95 pen-ink text-xl font-bold flex items-center justify-center gap-1.5 transition">
+          <span>Check</span>
+        </button>
+
+        <button id="footerNextBtn" type="button" aria-label="Next Problem"
+          class="w-11 h-10 rounded-xl pad-spot text-xl font-bold flex items-center justify-center">
+          →
+        </button>
+      </div>
+
+      <!-- Compact Mobile Math Keypad (inputmode="none" friendly — OS keyboard never covers screen) -->
+      <div id="keypadGrid" class="grid grid-cols-5 gap-1.5 max-w-sm mx-auto">
+        <button type="button" data-key="7" class="pad-spot h-10 text-2xl font-bold">7</button>
+        <button type="button" data-key="8" class="pad-spot h-10 text-2xl font-bold">8</button>
+        <button type="button" data-key="9" class="pad-spot h-10 text-2xl font-bold">9</button>
+        <button type="button" data-key="+" class="pad-spot h-10 text-2xl font-bold">+</button>
+        <button type="button" data-key="BACKSPACE" class="pad-spot h-10 text-lg font-bold">⌫</button>
+
+        <button type="button" data-key="4" class="pad-spot h-10 text-2xl font-bold">4</button>
+        <button type="button" data-key="5" class="pad-spot h-10 text-2xl font-bold">5</button>
+        <button type="button" data-key="6" class="pad-spot h-10 text-2xl font-bold">6</button>
+        <button type="button" data-key="-" class="pad-spot h-10 text-2xl font-bold">−</button>
+        <button type="button" data-key="ARROW_LEFT" aria-label="Move cell left" class="pad-spot h-10 text-lg font-bold pen-ink">◀</button>
+
+        <button type="button" data-key="1" class="pad-spot h-10 text-2xl font-bold">1</button>
+        <button type="button" data-key="2" class="pad-spot h-10 text-2xl font-bold">2</button>
+        <button type="button" data-key="3" class="pad-spot h-10 text-2xl font-bold">3</button>
+        <button type="button" data-key="," class="pad-spot h-10 text-2xl font-bold">,</button>
+        <button type="button" data-key="ARROW_RIGHT" aria-label="Move cell right" class="pad-spot h-10 text-lg font-bold pen-ink">▶</button>
+
+        <button type="button" data-key="0" class="pad-spot col-span-3 h-10 text-2xl font-bold">0</button>
+        <button type="button" data-key="." class="pad-spot h-10 text-2xl font-bold">.</button>
+        <button type="button" data-key="NEXT_SPOT" aria-label="Next input spot" class="pad-spot h-10 text-base font-bold pen-ink">⇥</button>
+      </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- Plain-Text Problem Loader & WhatsApp Link Modal                       -->
+    <!-- ===================================================================== -->
+    <div id="sheetOverlay" class="hidden fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+      <div class="notebook-sheet w-full max-w-md rounded-3xl p-5 shadow-xl flex flex-col gap-3 max-h-[90dvh] overflow-y-auto">
+        <div class="flex items-center justify-between pl-3">
+          <div>
+            <h2 class="text-2xl font-bold graphite-ink leading-tight">Notebook Problems</h2>
+            <p class="text-sm graphite-ink opacity-75">One math problem per line (fractions or decimals)</p>
+          </div>
+          <button id="closeSheetBtn" type="button"
+            class="w-9 h-9 rounded-full bg-white/60 hover:bg-white/90 text-xl font-bold graphite-ink flex items-center justify-center">
+            ✕
+          </button>
+        </div>
+
+        <div class="pl-3 flex flex-col gap-2.5">
+          <div class="text-sm graphite-ink opacity-80 leading-snug">
+            Examples: <span class="pen-ink font-bold">3/4 + 1/2</span>, <span class="pen-ink font-bold">12.5 * 4</span>, <span class="pen-ink font-bold">(2/3) / (4/9)</span>, <span class="pen-ink font-bold">15 / 4</span>
+          </div>
+
+          <textarea id="problemsInput" rows="6" spellcheck="false"
+            class="w-full rounded-2xl bg-white/70 focus:bg-white/90 focus:outline-none p-3.5 text-xl pen-ink leading-relaxed"
+            placeholder="3/4 + 1/2&#10;12.5 * 4&#10;5/6 - 1/3&#10;15.6 + 4.75&#10;15 / 4"></textarea>
+
+          <div id="sheetNotice" class="hidden text-base font-bold px-2 py-1 rounded-xl"></div>
+
+          <button id="loadProblemsBtn" type="button"
+            class="w-full py-2.5 rounded-2xl bg-white/85 hover:bg-white text-xl font-bold pen-ink transition">
+            Load Problems
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="copyLinkBtn" type="button"
+              class="py-2 px-3 rounded-2xl bg-white/65 hover:bg-white/90 text-lg font-bold graphite-ink transition">
+              Copy Link
+            </button>
+            <button id="shareWhatsappBtn" type="button"
+              class="py-2 px-3 rounded-2xl bg-emerald-700/15 hover:bg-emerald-700/25 text-lg font-bold text-emerald-900 transition">
+              Send on WhatsApp
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <button id="eraseCurrentBtn" type="button"
+              class="text-base font-bold text-amber-900 opacity-80 hover:opacity-100 underline">
+              Clear current page
+            </button>
+            <button id="resetAllBtn" type="button"
+              class="text-base font-bold text-rose-800 opacity-80 hover:opacity-100 underline">
+              Reset all answers
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**********************************************************************
+     * 1. EXACT RATIONAL MATH ENGINE (BigInt Fractions — Zero Float Error)
+     **********************************************************************/
+    function absBig(n) {
+      return n < 0n ? -n : n;
+    }
+
+    function gcdBig(a, b) {
+      a = absBig(a);
+      b = absBig(b);
+      while (b !== 0n) {
+        const t = b;
+        b = a % b;
+        a = t;
+      }
+      return a === 0n ? 1n : a;
+    }
+
+    function lcmBig(a, b) {
+      a = absBig(a);
+      b = absBig(b);
+      if (a === 0n || b === 0n) return 0n;
+      return (a / gcdBig(a, b)) * b;
+    }
+
+    class Rational {
+      constructor(num, den = 1n) {
+        if (den === 0n) throw new Error("Division by zero");
+        if (den < 0n) {
+          num = -num;
+          den = -den;
+        }
+        const g = gcdBig(num, den);
+        this.n = num / g;
+        this.d = den / g;
+      }
+      add(o) { return new Rational(this.n * o.d + o.n * this.d, this.d * o.d); }
+      sub(o) { return new Rational(this.n * o.d - o.n * this.d, this.d * o.d); }
+      mul(o) { return new Rational(this.n * o.n, this.d * o.d); }
+      div(o) {
+        if (o.n === 0n) throw new Error("Division by zero");
+        return new Rational(this.n * o.d, this.d * o.n);
+      }
+      equals(o) { return this.n === o.n && this.d === o.d; }
+    }
+
+    function parseNumberStringToRational(str) {
+      let clean = (str || '').trim().replace(/,/g, '.').replace(/−/g, '-');
+      if (!/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(clean)) {
+        throw new Error("Invalid number");
+      }
+      let sign = 1n;
+      if (clean.startsWith('-')) {
+        sign = -1n;
+        clean = clean.slice(1);
+      } else if (clean.startsWith('+')) {
+        clean = clean.slice(1);
+      }
+      if (!clean.includes('.')) {
+        return new Rational(sign * BigInt(clean), 1n);
+      }
+      const [intP, fracP] = clean.split('.');
+      const scale = 10n ** BigInt((fracP || '').length);
+      const combined = BigInt(intP || '0') * scale + BigInt(fracP || '0');
+      return new Rational(sign * combined, scale);
+    }
+
+    function parsePositiveBigInt(str) {
+      const clean = (str || '').trim();
+      if (!/^\d+$/.test(clean)) return null;
+      return BigInt(clean);
+    }
+
+    function parseSignedInt(str) {
+      const clean = (str || '').trim().replace(/−/g, '-').replace(/^\+/, '');
+      if (!/^-?\d+$/.test(clean)) return null;
+      return parseInt(clean, 10);
+    }
+
+    // Format exact terminating decimal representation of a Rational (returns null if repeating)
+    function rationalToDecimalString(rat, sep = '.', minDecPlaces = 0) {
+      let d = rat.d;
+      let c2 = 0n;
+      let c5 = 0n;
+      while (d % 2n === 0n) { d /= 2n; c2++; }
+      while (d % 5n === 0n) { d /= 5n; c5++; }
+      if (d !== 1n) return null; // Non-terminating decimal
+
+      const k = Number(c2 > c5 ? c2 : c5);
+      const scaleDec = Math.max(k, minDecPlaces);
+      const mult = (10n ** BigInt(scaleDec)) / rat.d;
+      const scaled = absBig(rat.n) * mult;
+      const signStr = rat.n < 0n ? '-' : '';
+
+      if (scaleDec === 0) {
+        return signStr + scaled.toString();
+      }
+      const rawDigits = scaled.toString().padStart(scaleDec + 1, '0');
+      const intPart = rawDigits.slice(0, rawDigits.length - scaleDec);
+      const fracPart = rawDigits.slice(rawDigits.length - scaleDec);
+      return `${signStr}${intPart}${sep}${fracPart}`;
+    }
+
+    function preprocessMixedFractions(expr) {
+      return expr.replace(/(\d+)\s+(\d+)\s*\/\s*(\d+)/g, '($1+$2/$3)');
+    }
+
+    function tokenizeMath(rawStr) {
+      let s = rawStr.trim().replace(/(\d),(\d)/g, '$1.$2');
+      s = s.replace(/[×xX]/g, '*').replace(/[÷:]/g, '/').replace(/−/g, '-');
+
+      const tokens = [];
+      let i = 0;
+      while (i < s.length) {
+        const ch = s[i];
+        if (/\s/.test(ch)) { i++; continue; }
+        if (/[\d.]/.test(ch)) {
+          let num = '';
+          while (i < s.length && /[\d.]/.test(s[i])) num += s[i++];
+          tokens.push({ type: 'NUM', value: num });
+          continue;
+        }
+        if ('+-*/()'.includes(ch)) {
+          tokens.push({ type: 'OP', value: ch });
+          i++;
+          continue;
+        }
+        throw new Error(`Unsupported symbol "${ch}"`);
+      }
+      return tokens;
+    }
+
+    function evaluateExpression(rawLine) {
+      const tokens = tokenizeMath(preprocessMixedFractions(rawLine));
+      if (!tokens.length) throw new Error("Empty problem");
+
+      let pos = 0;
+      const peek = () => tokens[pos] || null;
+      const consume = () => tokens[pos++];
+
+      function parseAddSub() {
+        let left = parseMulDiv();
+        while (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+          const op = consume().value;
+          const right = parseMulDiv();
+          left = op === '+' ? left.add(right) : left.sub(right);
+        }
+        return left;
+      }
+
+      function parseMulDiv() {
+        let left = parseUnary();
+        while (peek() && peek().type === 'OP' && (peek().value === '*' || peek().value === '/')) {
+          const op = consume().value;
+          const right = parseUnary();
+          left = op === '*' ? left.mul(right) : left.div(right);
+        }
+        return left;
+      }
+
+      function parseUnary() {
+        if (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+          const op = consume().value;
+          const v = parseUnary();
+          return op === '-' ? new Rational(-v.n, v.d) : v;
+        }
+        return parsePrimary();
+      }
+
+      function parsePrimary() {
+        const tok = peek();
+        if (!tok) throw new Error("Incomplete expression");
+        if (tok.type === 'OP' && tok.value === '(') {
+          consume();
+          const v = parseAddSub();
+          if (!peek() || peek().value !== ')') throw new Error("Missing ')'");
+          consume();
+          return v;
+        }
+        if (tok.type === 'NUM') {
+          consume();
+          return parseNumberStringToRational(tok.value);
+        }
+        throw new Error("Unexpected " + tok.value);
+      }
+
+      const res = parseAddSub();
+      if (pos < tokens.length) throw new Error("Unexpected trailing characters");
+      return res;
+    }
+
+    /**********************************************************************
+     * 2. PROBLEM STRUCTURE ANALYZER (MOUNTED LAYOUTS — ZERO REPETITION)
+     **********************************************************************/
+    function analyzeProblemStructure(rawLine) {
+      const trimmed = rawLine.trim();
+      const usesComma = /\d,\d/.test(trimmed);
+      const sep = usesComma ? ',' : '.';
+
+      const norm = trimmed
+        .replace(/[×xX]/g, '*')
+        .replace(/[÷:]/g, '/')
+        .replace(/−/g, '-');
+
+      // Binary decimal or whole-number operation: A + B, A - B, A * B, A / B
+      const binaryMatch = norm.match(/^\s*([+-]?\d+(?:[.,]\d+)?)\s*([+\-*/])\s*(\d+(?:[.,]\d+)?)\s*$/);
+
+      if (binaryMatch) {
+        const leftRaw = binaryMatch[1];
+        const op = binaryMatch[2];
+        const rightRaw = binaryMatch[3];
+
+        if (op === '+' || op === '-') {
+          return {
+            kind: 'vertical_addsub',
+            op,
+            leftStr: leftRaw,
+            rightStr: rightRaw,
+            sep
+          };
+        }
+
+        if (op === '*') {
+          const rightDigitsOnly = rightRaw.replace(/[^0-9]/g, '');
+          return {
+            kind: 'vertical_mul',
+            op: '×',
+            leftStr: leftRaw,
+            rightStr: rightRaw,
+            multiDigitCount: rightDigitsOnly.length,
+            sep
+          };
+        }
+
+        if (op === '/') {
+          return {
+            kind: 'division_chave',
+            dividendStr: leftRaw,
+            divisorStr: rightRaw,
+            sep
+          };
+        }
+      }
+
+      // Fraction problem detection
+      const hasIntegerFraction = /(\(\s*[+-]?\d+\s*\/\s*\d+\s*\))|(\b\d+\s*\/\s*\d+\b)/.test(norm);
+      if (hasIntegerFraction) {
+        return analyzeFractionProblem(trimmed, norm);
+      }
+
+      return {
+        kind: 'inline_fallback',
+        raw: trimmed
+      };
+    }
+
+    function termToRational(term) {
+      if (term.kind === 'mixed') {
+        const w = BigInt(term.whole);
+        const n = BigInt(term.num);
+        const d = BigInt(term.den);
+        return new Rational(w * d + n, d);
+      }
+      if (term.kind === 'frac') {
+        return new Rational(BigInt(term.num), BigInt(term.den));
+      }
+      return parseNumberStringToRational(term.val);
+    }
+
+    function analyzeFractionProblem(rawDisplay, norm) {
+      const termTokens = [];
+      const topOps = [];
+
+      const regex = /(\d+\s+\d+\s*\/\s*\d+)|(\(\s*[+-]?\d+\s*\/\s*\d+\s*\))|([+-]?\d+\s*\/\s*\d+)|(\d+(?:[.,]\d+)?)|([+\-*/])/g;
+      let m;
+      let expectTerm = true;
+
+      while ((m = regex.exec(norm)) !== null) {
+        if (m[1]) {
+          const parts = m[1].match(/(\d+)\s+(\d+)\s*\/\s*(\d+)/);
+          termTokens.push({ kind: 'mixed', whole: parts[1], num: parts[2], den: parts[3] });
+          expectTerm = false;
+        } else if (m[2]) {
+          const parts = m[2].match(/\(\s*([+-]?\d+)\s*\/\s*(\d+)\s*\)/);
+          termTokens.push({ kind: 'frac', num: parts[1], den: parts[2] });
+          expectTerm = false;
+        } else if (m[3] && expectTerm) {
+          const parts = m[3].match(/([+-]?\d+)\s*\/\s*(\d+)/);
+          termTokens.push({ kind: 'frac', num: parts[1], den: parts[2] });
+          expectTerm = false;
+        } else if (m[3] && !expectTerm) {
+          const raw3 = m[3].trim();
+          if (raw3.startsWith('+') || raw3.startsWith('-')) {
+            topOps.push(raw3[0]);
+            const parts = raw3.slice(1).match(/(\d+)\s*\/\s*(\d+)/);
+            termTokens.push({ kind: 'frac', num: parts[1], den: parts[2] });
+            expectTerm = false;
+          }
+        } else if (m[4]) {
+          termTokens.push({ kind: 'num', val: m[4] });
+          expectTerm = false;
+        } else if (m[5]) {
+          topOps.push(m[5]);
+          expectTerm = true;
+        }
+      }
+
+      const denominators = termTokens.map(t => {
+        if (t.kind === 'frac' || t.kind === 'mixed') return BigInt(t.den);
+        return 1n;
+      });
+      const explicitDens = termTokens
+        .filter(t => t.kind === 'frac' || t.kind === 'mixed')
+        .map(t => BigInt(t.den));
+
+      const mmcTargets = explicitDens.length >= 2 ? explicitDens : denominators;
+      const mmcCols = Math.min(4, Math.max(2, mmcTargets.length));
+      const trueLcm = mmcTargets.reduce((acc, v) => lcmBig(acc, v), 1n);
+
+      const termRationals = termTokens.map(termToRational);
+
+      const allAddSub = topOps.length >= 1 && topOps.every(op => op === '+' || op === '-');
+      const allSameDen = explicitDens.length === termTokens.length &&
+        explicitDens.length > 0 &&
+        explicitDens.every(d => d === explicitDens[0]);
+      const isSingleDiv = topOps.length === 1 && topOps[0] === '/' && termTokens.length === 2;
+
+      let stepTemplate = 'single'; // `= [resNum]/[resDen]`
+      let stepOps = [];
+
+      if (allAddSub && !allSameDen && termTokens.length >= 2) {
+        stepTemplate = 'common_den'; // `[n1]/[d1] ± [n2]/[d2] = [resNum]/[resDen]`
+        stepOps = topOps.map(op => (op === '-' ? '−' : '+'));
+      } else if (isSingleDiv) {
+        stepTemplate = 'invert_mul'; // optional/editable `[a]/[b] × [d]/[c] = [resNum]/[resDen]`
+        stepOps = ['×'];
+      }
+
+      return {
+        kind: 'fraction',
+        terms: termTokens,
+        termRationals,
+        ops: topOps,
+        mmcTargets: mmcTargets.slice(0, mmcCols),
+        mmcCols,
+        trueLcm,
+        stepTemplate,
+        stepOps
+      };
+    }
+
+    /**********************************************************************
+     * 3. DEFAULT 5-PROBLEM SET & URL PRELOADING (?p=...)
+     **********************************************************************/
+    const DEFAULT_PROBLEMS = [
+      "3/4 + 1/2",
+      "12.5 * 4",
+      "5/6 - 1/3",
+      "15.6 + 4.75",
+      "15 / 4"
+    ];
+
+    function loadProblemsFromUrlOrDefault() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rawP = params.get('p') || params.get('problems');
+        if (rawP) {
+          const lines = rawP.split(/\r?\n|;/).map(s => s.trim()).filter(Boolean);
+          const valid = [];
+          for (const line of lines) {
+            evaluateExpression(line);
+            valid.push(line);
+          }
+          if (valid.length > 0) return valid;
+        }
+      } catch (e) {
+        console.warn("Invalid URL problems parameter, falling back to default problems:", e);
+      }
+      return [...DEFAULT_PROBLEMS];
+    }
+
+    /**********************************************************************
+     * 4. COLUMN ARITHMETIC GRIDS & PER-PROBLEM PAGE STATE
+     **********************************************************************/
+    const state = {
+      problems: loadProblemsFromUrlOrDefault(),
+      currentIndex: 0,
+      activeSpotId: null,
+      pages: {}
+    };
+
+    function buildVerticalAddSubGrid(info) {
+      const cleanL = info.leftStr.replace(',', '.').replace(/^[+-]/, '');
+      const cleanR = info.rightStr.replace(',', '.').replace(/^[+-]/, '');
+      const [lInt, lDec = ''] = cleanL.split('.');
+      const [rInt, rDec = ''] = cleanR.split('.');
+
+      const maxInt = Math.max(lInt.length, rInt.length);
+      const maxDec = Math.max(lDec.length, rDec.length);
+      const hasDec = maxDec > 0;
+
+      // Index 0 = extra leading overflow column (for carries / 2-digit sums or negative sign)
+      const topChars = [''];
+      const botChars = [''];
+
+      const lIntPadded = lInt.padStart(maxInt, ' ');
+      const rIntPadded = rInt.padStart(maxInt, ' ');
+
+      for (let i = 0; i < maxInt; i++) {
+        topChars.push(lIntPadded[i] === ' ' ? '' : lIntPadded[i]);
+        botChars.push(rIntPadded[i] === ' ' ? '' : rIntPadded[i]);
+      }
+
+      let sepCol = -1;
+      if (hasDec) {
+        sepCol = topChars.length;
+        topChars.push(lDec.length > 0 ? info.sep : '');
+        botChars.push(rDec.length > 0 ? info.sep : '');
+
+        const lDecPadded = lDec.padEnd(maxDec, ' ');
+        const rDecPadded = rDec.padEnd(maxDec, ' ');
+        for (let i = 0; i < maxDec; i++) {
+          topChars.push(lDecPadded[i] === ' ' ? '' : lDecPadded[i]);
+          botChars.push(rDecPadded[i] === ' ' ? '' : rDecPadded[i]);
+        }
+      }
+
+      return {
+        totalCols: topChars.length,
+        topChars,
+        botChars,
+        sepCol,
+        maxDec,
+        opSymbol: info.op === '-' ? '−' : '+'
+      };
+    }
+
+    function buildVerticalMulGrid(info) {
+      const dispL = info.leftStr.replace(/[.,]/g, info.sep);
+      const dispR = info.rightStr.replace(/[.,]/g, info.sep);
+      const lDigits = info.leftStr.replace(/[^0-9]/g, '').length;
+      const rDigits = info.rightStr.replace(/[^0-9]/g, '').length;
+      const hasDec = /[.,]/.test(info.leftStr) || /[.,]/.test(info.rightStr);
+      const totalCols = Math.max(dispL.length, dispR.length, lDigits + rDigits + (hasDec ? 1 : 0)) + 1;
+
+      const topChars = Array(totalCols).fill('');
+      const botChars = Array(totalCols).fill('');
+
+      for (let i = 0; i < dispL.length; i++) {
+        topChars[totalCols - dispL.length + i] = dispL[i];
+      }
+      for (let i = 0; i < dispR.length; i++) {
+        botChars[totalCols - dispR.length + i] = dispR[i];
+      }
+
+      return {
+        totalCols,
+        topChars,
+        botChars,
+        opSymbol: '×'
+      };
+    }
+
+    function createInitialPageState(rawProblem) {
+      const structure = analyzeProblemStructure(rawProblem);
+      const values = {};
+
+      if (structure.kind === 'division_chave') {
+        values['div-dividend'] = structure.dividendStr;
+        values['div-divisor'] = structure.divisorStr;
+      }
+
+      // Automatically include partial-product rows + sum row when multiplier has > 1 digit!
+      let initialExtraMulRows = 0;
+      if (structure.kind === 'vertical_mul' && structure.multiDigitCount > 1) {
+        // e.g. 2-digit multiplier -> 2 partial product rows + 1 final sum row = 3 total rows (extraMulRows = 2)
+        initialExtraMulRows = structure.multiDigitCount;
+      }
+
+      return {
+        structure,
+        values,
+        solved: false,
+        cellMarks: {}, // spotId -> 'err-vivid' | 'err-soft' | 'ok-result'
+        feedbackState: null, // { tier: 1|2|3, text: string }
+        extraFracSteps: 0,
+        flipMulEnabled: true, // for fraction division `[a]/[b] × [d]/[c] =` toggle
+        extraMulRows: initialExtraMulRows,
+        divScratchLines: 3,
+        mmcOpen: false,
+        mmcRows: 4
+      };
+    }
+
+    function getPage() {
+      if (!state.pages[state.currentIndex]) {
+        state.pages[state.currentIndex] = createInitialPageState(state.problems[state.currentIndex]);
+      }
+      return state.pages[state.currentIndex];
+    }
+
+    /**********************************************************************
+     * 5. RENDERING THE MOUNTED NOTEBOOK WORKSPACE
+     **********************************************************************/
+    const directProblemArea = document.getElementById('directProblemArea');
+    const mmcToggleBtn = document.getElementById('mmcToggleBtn');
+    const mmcSection = document.getElementById('mmcSection');
+    const mmcTableMount = document.getElementById('mmcTableMount');
+    const problemCounter = document.getElementById('problemCounter');
+    const solvedBadge = document.getElementById('solvedBadge');
+    const prevBtn = document.getElementById('prevBtn');
+    const footerPrevBtn = document.getElementById('footerPrevBtn');
+    const feedbackMsg = document.getElementById('feedbackMsg');
+
+    function makeSpot(spotId, sizeClasses, opts = {}) {
+      const page = getPage();
+      const el = document.createElement('div');
+      el.dataset.spotId = spotId;
+      el.dataset.maxLen = String(opts.maxLen || 8);
+      el.dataset.singleCol = opts.singleCol ? '1' : '0';
+      el.setAttribute('inputmode', 'none');
+      el.setAttribute('role', 'textbox');
+      el.setAttribute('aria-readonly', 'true');
+
+      if (opts.colGroup) el.dataset.colGroup = opts.colGroup;
+      if (opts.colIndex !== undefined) el.dataset.colIndex = String(opts.colIndex);
+
+      const markClass = page.cellMarks[spotId] || '';
+      el.className = `nb-spot ${sizeClasses} ${markClass}`.trim();
+      el.textContent = page.values[spotId] || '';
+
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setActiveSpot(spotId);
+      });
+      return el;
+    }
+
+    function renderStaticTerm(term) {
+      const wrap = document.createElement('span');
+      wrap.className = 'inline-flex items-center graphite-ink font-bold';
+
+      if (term.kind === 'mixed') {
+        const w = document.createElement('span');
+        w.className = 'text-3xl mr-1';
+        w.textContent = term.whole;
+        wrap.appendChild(w);
+        wrap.appendChild(renderStaticStackedFrac(term.num, term.den));
+      } else if (term.kind === 'frac') {
+        wrap.appendChild(renderStaticStackedFrac(term.num, term.den));
+      } else {
+        const n = document.createElement('span');
+        n.className = 'text-3xl';
+        n.textContent = term.val;
+        wrap.appendChild(n);
+      }
+      return wrap;
+    }
+
+    function renderStaticStackedFrac(numStr, denStr) {
+      const col = document.createElement('span');
+      col.className = 'inline-flex flex-col items-center leading-none mx-0.5';
+
+      const top = document.createElement('span');
+      top.className = 'text-2xl px-1.5 pb-0.5';
+      top.textContent = numStr;
+
+      const bar = document.createElement('span');
+      bar.className = 'pencil-hbar w-full min-w-[28px]';
+
+      const bot = document.createElement('span');
+      bot.className = 'text-2xl px-1.5 pt-1';
+      bot.textContent = denStr;
+
+      col.appendChild(top);
+      col.appendChild(bar);
+      col.appendChild(bot);
+      return col;
+    }
+
+    function renderEditableStackedFrac(slotPrefix) {
+      const col = document.createElement('span');
+      col.className = 'inline-flex flex-col items-center leading-none mx-0.5';
+
+      const numSpot = makeSpot(`${slotPrefix}-n`, 'min-w-[46px] px-2 h-10 text-2xl font-bold', { maxLen: 7 });
+      const bar = document.createElement('span');
+      bar.className = 'pencil-hbar w-full min-w-[48px] my-1';
+      const denSpot = makeSpot(`${slotPrefix}-d`, 'min-w-[46px] px-2 h-10 text-2xl font-bold', { maxLen: 7 });
+
+      col.appendChild(numSpot);
+      col.appendChild(bar);
+      col.appendChild(denSpot);
+      return col;
+    }
+
+    function renderOpSpan(sym, extraClass = '') {
+      const s = document.createElement('span');
+      s.className = `text-2xl font-bold mx-1 select-none ${extraClass}`;
+      s.textContent = sym;
+      return s;
+    }
+
+    function renderPage() {
+      const page = getPage();
+      const st = page.structure;
+
+      problemCounter.textContent = `${state.currentIndex + 1} / ${state.problems.length}`;
+      solvedBadge.classList.toggle('hidden', !page.solved);
+      prevBtn.disabled = state.currentIndex === 0;
+      footerPrevBtn.disabled = state.currentIndex === 0;
+
+      if (page.feedbackState) {
+        applyFeedbackBanner(page.feedbackState.tier, page.feedbackState.text);
+      } else {
+        clearFeedbackBanner();
+      }
+
+      // Show MMC toggle button whenever current problem involves fractions
+      if (st.kind === 'fraction') {
+        mmcToggleBtn.classList.remove('hidden');
+        mmcSection.classList.toggle('hidden', !page.mmcOpen);
+        if (page.mmcOpen) renderMmcTable(page);
+      } else {
+        mmcToggleBtn.classList.add('hidden');
+        mmcSection.classList.add('hidden');
+      }
+
+      directProblemArea.innerHTML = '';
+
+      if (st.kind === 'fraction') {
+        renderFractionWorkspace(page, st);
+      } else if (st.kind === 'vertical_addsub') {
+        renderVerticalAddSubWorkspace(page, st);
+      } else if (st.kind === 'vertical_mul') {
+        renderVerticalMulWorkspace(page, st);
+      } else if (st.kind === 'division_chave') {
+        renderDivisionChaveWorkspace(page, st);
+      } else {
+        renderInlineFallbackWorkspace(page, st);
+      }
+
+      const validIds = getCurrentPageSpotIds();
+      if (!state.activeSpotId || !validIds.includes(state.activeSpotId)) {
+        const defaultId = pickInitialFocusSpot(st, validIds, page);
+        if (defaultId) setActiveSpot(defaultId);
+      } else {
+        refreshActiveHighlight();
+      }
+    }
+
+    function pickInitialFocusSpot(st, validIds, page) {
+      if (st.kind === 'fraction') {
+        return validIds.find(id => id.startsWith('fslot-0-')) || validIds[0];
+      }
+      if (st.kind === 'vertical_addsub' || st.kind === 'vertical_mul') {
+        const ansCols = validIds.filter(id => id.startsWith('vans-0-'));
+        return ansCols[ansCols.length - 1] || validIds[0];
+      }
+      if (st.kind === 'division_chave') {
+        return 'div-quotient';
+      }
+      return 'inline-ans';
+    }
+
+    /* ---------------- A) FRACTIONS WORKSPACE ---------------- */
+    function renderFractionWorkspace(page, st) {
+      const container = document.createElement('div');
+      container.className = 'flex flex-col items-start gap-2 w-full';
+
+      const flow = document.createElement('div');
+      flow.className = 'flex flex-wrap items-center gap-y-4 gap-x-1.5 py-2';
+
+      // 1. Original problem expression + `=`
+      st.terms.forEach((term, idx) => {
+        flow.appendChild(renderStaticTerm(term));
+        if (idx < st.ops.length) {
+          const rawOp = st.ops[idx];
+          const dispOp = rawOp === '*' ? '×' : rawOp === '/' ? '÷' : rawOp === '-' ? '−' : '+';
+          flow.appendChild(renderOpSpan(dispOp, 'graphite-ink'));
+        }
+      });
+
+      flow.appendChild(renderOpSpan('=', 'graphite-ink'));
+
+      // 2. Working & Final slots
+      let slotCounter = 0;
+      page.workingOperandSlots = []; // indices of slots representing individual operand equivalents
+      page.eqChainSlots = [];        // indices of `= [num]/[den]` result/simplification slots
+
+      if (st.stepTemplate === 'common_den') {
+        for (let i = 0; i < st.stepOps.length + 1; i++) {
+          const idx = slotCounter++;
+          page.workingOperandSlots.push({ slotIdx: idx, expectedRat: st.termRationals[i] });
+          flow.appendChild(renderEditableStackedFrac(`fslot-${idx}`));
+          if (i < st.stepOps.length) {
+            flow.appendChild(renderOpSpan(st.stepOps[i], 'pen-ink'));
+          }
+        }
+        flow.appendChild(renderOpSpan('=', 'pen-ink'));
+        const resIdx = slotCounter++;
+        page.eqChainSlots.push(resIdx);
+        flow.appendChild(renderEditableStackedFrac(`fslot-${resIdx}`));
+      } else if (st.stepTemplate === 'invert_mul' && page.flipMulEnabled) {
+        // Flip-and-multiply working step: [a]/[b] × [d]/[c] = [resNum]/[resDen]
+        const firstIdx = slotCounter++;
+        const secondIdx = slotCounter++;
+        const invertedSecond = new Rational(st.termRationals[1].d, st.termRationals[1].n);
+        page.workingOperandSlots.push({ slotIdx: firstIdx, expectedRat: st.termRationals[0] });
+        page.workingOperandSlots.push({ slotIdx: secondIdx, expectedRat: invertedSecond });
+
+        flow.appendChild(renderEditableStackedFrac(`fslot-${firstIdx}`));
+        flow.appendChild(renderOpSpan('×', 'pen-ink'));
+        flow.appendChild(renderEditableStackedFrac(`fslot-${secondIdx}`));
+        flow.appendChild(renderOpSpan('=', 'pen-ink'));
+
+        const resIdx = slotCounter++;
+        page.eqChainSlots.push(resIdx);
+        flow.appendChild(renderEditableStackedFrac(`fslot-${resIdx}`));
+      } else {
+        const resIdx = slotCounter++;
+        page.eqChainSlots.push(resIdx);
+        flow.appendChild(renderEditableStackedFrac(`fslot-${resIdx}`));
+      }
+
+      // 3. Extra `= [num]/[den]` simplification steps
+      for (let e = 0; e < page.extraFracSteps; e++) {
+        const idx = slotCounter++;
+        page.eqChainSlots.push(idx);
+
+        const stepGroup = document.createElement('span');
+        stepGroup.className = 'inline-flex items-center';
+        stepGroup.appendChild(renderOpSpan('=', 'pen-ink'));
+        stepGroup.appendChild(renderEditableStackedFrac(`fslot-${idx}`));
+
+        if (e === page.extraFracSteps - 1) {
+          const remBtn = document.createElement('button');
+          remBtn.type = 'button';
+          remBtn.title = 'Remove extra step';
+          remBtn.className = 'ml-0.5 text-base graphite-ink opacity-40 hover:opacity-90 px-1 self-start';
+          remBtn.textContent = '×';
+          remBtn.addEventListener('click', () => {
+            delete page.values[`fslot-${idx}-n`];
+            delete page.values[`fslot-${idx}-d`];
+            delete page.cellMarks[`fslot-${idx}-n`];
+            delete page.cellMarks[`fslot-${idx}-d`];
+            page.extraFracSteps = Math.max(0, page.extraFracSteps - 1);
+            renderPage();
+          });
+          stepGroup.appendChild(remBtn);
+        }
+        flow.appendChild(stepGroup);
+      }
+
+      // `+ =` button to add simplification step
+      const addEqBtn = document.createElement('button');
+      addEqBtn.type = 'button';
+      addEqBtn.title = 'Add another = step (e.g. to simplify)';
+      addEqBtn.className = 'ml-2 px-2.5 py-1 rounded-full text-base font-bold pen-ink opacity-70 hover:opacity-100 hover:bg-white/55 transition';
+      addEqBtn.textContent = '+ =';
+      addEqBtn.addEventListener('click', () => {
+        page.extraFracSteps++;
+        renderPage();
+        setActiveSpot(`fslot-${slotCounter}-n`);
+      });
+      flow.appendChild(addEqBtn);
+
+      page.totalFracSlots = slotCounter;
+      container.appendChild(flow);
+
+      // Optional toggle for fraction division flip-and-multiply step
+      if (st.stepTemplate === 'invert_mul') {
+        const toggleFlipBtn = document.createElement('button');
+        toggleFlipBtn.type = 'button';
+        toggleFlipBtn.className = 'text-sm font-bold pen-ink opacity-65 hover:opacity-100 px-2 py-0.5 rounded-lg hover:bg-white/50';
+        toggleFlipBtn.textContent = page.flipMulEnabled ? 'hide flip × step' : '+ show flip × step';
+        toggleFlipBtn.addEventListener('click', () => {
+          page.flipMulEnabled = !page.flipMulEnabled;
+          page.cellMarks = {};
+          page.feedbackState = null;
+          renderPage();
+        });
+        container.appendChild(toggleFlipBtn);
+      }
+
+      directProblemArea.appendChild(container);
+    }
+
+    /* ---------------- B1) VERTICAL ADDITION / SUBTRACTION ---------------- */
+    function renderVerticalAddSubWorkspace(page, st) {
+      const grid = buildVerticalAddSubGrid(st);
+      page.verticalGrid = grid;
+      page.verticalCols = grid.totalCols;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'inline-flex flex-col items-end self-center my-2 select-none';
+
+      // Carry / borrow working spots above top row
+      const carryRow = document.createElement('div');
+      carryRow.className = 'flex items-center gap-1.5 mb-0.5';
+      const opSpacer = document.createElement('div');
+      opSpacer.className = 'w-7';
+      carryRow.appendChild(opSpacer);
+
+      for (let c = 0; c < grid.totalCols; c++) {
+        if (c === grid.sepCol) {
+          const sepSpace = document.createElement('div');
+          sepSpace.className = 'w-5';
+          carryRow.appendChild(sepSpace);
+        } else {
+          carryRow.appendChild(makeSpot(`vcarry-${c}`, 'nb-carry w-9 h-7 text-base font-bold', { maxLen: 2 }));
+        }
+      }
+      wrap.appendChild(carryRow);
+
+      // Top operand row
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center gap-1.5';
+      const sp1 = document.createElement('div');
+      sp1.className = 'w-7';
+      topRow.appendChild(sp1);
+
+      for (let c = 0; c < grid.totalCols; c++) {
+        const ch = grid.topChars[c];
+        const cell = document.createElement('div');
+        const isSep = c === grid.sepCol;
+        cell.className = `${isSep ? 'w-5' : 'w-9'} h-10 flex items-center justify-center text-3xl font-bold graphite-ink`;
+        cell.textContent = ch;
+        topRow.appendChild(cell);
+      }
+      wrap.appendChild(topRow);
+
+      // Operator + Bottom operand row
+      const botRow = document.createElement('div');
+      botRow.className = 'flex items-center gap-1.5';
+      const opCell = document.createElement('div');
+      opCell.className = 'w-7 h-10 flex items-center justify-center text-3xl font-bold graphite-ink';
+      opCell.textContent = grid.opSymbol;
+      botRow.appendChild(opCell);
+
+      for (let c = 0; c < grid.totalCols; c++) {
+        const ch = grid.botChars[c];
+        const isSep = c === grid.sepCol;
+        const cell = document.createElement('div');
+        cell.className = `${isSep ? 'w-5' : 'w-9'} h-10 flex items-center justify-center text-3xl font-bold graphite-ink`;
+        cell.textContent = ch;
+        botRow.appendChild(cell);
+      }
+      wrap.appendChild(botRow);
+
+      // Pencil rule
+      const bar = document.createElement('div');
+      bar.className = 'pencil-hbar w-full my-1.5';
+      wrap.appendChild(bar);
+
+      // Result row
+      const ansRow = document.createElement('div');
+      ansRow.className = 'flex items-center gap-1.5';
+      const spAns = document.createElement('div');
+      spAns.className = 'w-7';
+      ansRow.appendChild(spAns);
+
+      for (let c = 0; c < grid.totalCols; c++) {
+        const isSepCol = c === grid.sepCol;
+        ansRow.appendChild(
+          makeSpot(
+            `vans-0-${c}`,
+            `${isSepCol ? 'w-6' : 'w-9'} h-11 text-3xl font-bold`,
+            { maxLen: 1, singleCol: true, colGroup: 'vans-0', colIndex: c }
+          )
+        );
+      }
+      wrap.appendChild(ansRow);
+
+      directProblemArea.appendChild(wrap);
+    }
+
+    /* ---------------- B2) VERTICAL MULTIPLICATION ---------------- */
+    function renderVerticalMulWorkspace(page, st) {
+      const grid = buildVerticalMulGrid(st);
+      page.verticalGrid = grid;
+      page.verticalCols = grid.totalCols;
+
+      const outer = document.createElement('div');
+      outer.className = 'flex flex-col items-center self-center my-2 select-none';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'inline-flex flex-col items-end';
+
+      // Carry spots above top multiplicand
+      const carryRow = document.createElement('div');
+      carryRow.className = 'flex items-center gap-1.5 mb-0.5';
+      const sp0 = document.createElement('div');
+      sp0.className = 'w-7';
+      carryRow.appendChild(sp0);
+      for (let c = 0; c < grid.totalCols; c++) {
+        carryRow.appendChild(makeSpot(`vcarry-${c}`, 'nb-carry w-9 h-7 text-base font-bold', { maxLen: 2 }));
+      }
+      wrap.appendChild(carryRow);
+
+      // Top multiplicand row
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center gap-1.5';
+      const sp1 = document.createElement('div');
+      sp1.className = 'w-7';
+      topRow.appendChild(sp1);
+      for (let c = 0; c < grid.totalCols; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'w-9 h-10 flex items-center justify-center text-3xl font-bold graphite-ink';
+        cell.textContent = grid.topChars[c];
+        topRow.appendChild(cell);
+      }
+      wrap.appendChild(topRow);
+
+      // Bottom multiplier row
+      const botRow = document.createElement('div');
+      botRow.className = 'flex items-center gap-1.5';
+      const opCell = document.createElement('div');
+      opCell.className = 'w-7 h-10 flex items-center justify-center text-2xl font-bold graphite-ink';
+      opCell.textContent = '×';
+      botRow.appendChild(opCell);
+      for (let c = 0; c < grid.totalCols; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'w-9 h-10 flex items-center justify-center text-3xl font-bold graphite-ink';
+        cell.textContent = grid.botChars[c];
+        botRow.appendChild(cell);
+      }
+      wrap.appendChild(botRow);
+
+      // First pencil bar
+      const bar1 = document.createElement('div');
+      bar1.className = 'pencil-hbar w-full my-1.5';
+      wrap.appendChild(bar1);
+
+      const totalRows = 1 + page.extraMulRows;
+      for (let r = 0; r < totalRows; r++) {
+        if (page.extraMulRows > 0 && r === totalRows - 1) {
+          const sumBar = document.createElement('div');
+          sumBar.className = 'pencil-hbar w-full my-1.5';
+          wrap.appendChild(sumBar);
+        }
+
+        const pRow = document.createElement('div');
+        pRow.className = 'flex items-center gap-1.5 mb-1';
+
+        const leftLead = document.createElement('div');
+        leftLead.className = 'w-7 flex items-center justify-center text-xl font-bold pen-ink';
+        if (page.extraMulRows > 0 && r === totalRows - 2 && r >= 0) {
+          leftLead.textContent = '+';
+        }
+        pRow.appendChild(leftLead);
+
+        for (let c = 0; c < grid.totalCols; c++) {
+          pRow.appendChild(
+            makeSpot(
+              `vans-${r}-${c}`,
+              'w-9 h-11 text-3xl font-bold',
+              { maxLen: 1, singleCol: true, colGroup: `vans-${r}`, colIndex: c }
+            )
+          );
+        }
+        wrap.appendChild(pRow);
+      }
+
+      outer.appendChild(wrap);
+
+      // `+ line` / `− line` controls
+      const controls = document.createElement('div');
+      controls.className = 'flex items-center gap-3 mt-1';
+
+      const addLineBtn = document.createElement('button');
+      addLineBtn.type = 'button';
+      addLineBtn.className = 'text-base font-bold pen-ink opacity-65 hover:opacity-100 px-2 py-0.5 rounded-lg hover:bg-white/50';
+      addLineBtn.textContent = '+ line';
+      addLineBtn.addEventListener('click', () => {
+        page.extraMulRows += page.extraMulRows === 0 ? 2 : 1;
+        renderPage();
+      });
+      controls.appendChild(addLineBtn);
+
+      if (page.extraMulRows > 0) {
+        const remLineBtn = document.createElement('button');
+        remLineBtn.type = 'button';
+        remLineBtn.className = 'text-base font-bold graphite-ink opacity-50 hover:opacity-90 px-2 py-0.5';
+        remLineBtn.textContent = '− line';
+        remLineBtn.addEventListener('click', () => {
+          const lastIdx = 1 + page.extraMulRows - 1;
+          for (let c = 0; c < grid.totalCols; c++) {
+            delete page.values[`vans-${lastIdx}-${c}`];
+            delete page.cellMarks[`vans-${lastIdx}-${c}`];
+          }
+          page.extraMulRows = page.extraMulRows <= 2 ? 0 : page.extraMulRows - 1;
+          renderPage();
+        });
+        controls.appendChild(remLineBtn);
+      }
+
+      outer.appendChild(controls);
+      directProblemArea.appendChild(outer);
+    }
+
+    /* ---------------- C) BRAZILIAN DIVISION CHAVE (|____) ---------------- */
+    function renderDivisionChaveWorkspace(page) {
+      const container = document.createElement('div');
+      container.className = 'flex items-start gap-3 self-center my-3';
+
+      // LEFT: Pre-filled editable Dividend + structured working rows for remainders/subtractions
+      const leftCol = document.createElement('div');
+      leftCol.className = 'flex flex-col items-end gap-1.5';
+
+      const dividendSpot = makeSpot('div-dividend', 'min-w-[116px] px-3 h-11 text-3xl font-bold justify-end', { maxLen: 10 });
+      leftCol.appendChild(dividendSpot);
+
+      for (let i = 0; i < page.divScratchLines; i++) {
+        const scratchSpot = makeSpot(`div-rem-${i}`, 'min-w-[116px] px-3 h-10 text-2xl font-bold justify-end', { maxLen: 10 });
+        leftCol.appendChild(scratchSpot);
+      }
+
+      const addRemBtn = document.createElement('button');
+      addRemBtn.type = 'button';
+      addRemBtn.className = 'text-sm font-bold pen-ink opacity-70 hover:opacity-100 px-2 py-0.5 rounded-lg hover:bg-white/50';
+      addRemBtn.textContent = '+ line';
+      addRemBtn.addEventListener('click', () => {
+        page.divScratchLines++;
+        renderPage();
+        setActiveSpot(`div-rem-${page.divScratchLines - 1}`);
+      });
+      leftCol.appendChild(addRemBtn);
+
+      // RIGHT: Brazilian Chave `|____` holding Divisor, with Quotient right underneath
+      const rightCol = document.createElement('div');
+      rightCol.className = 'flex flex-col items-start';
+
+      const chaveBox = document.createElement('div');
+      chaveBox.className = 'division-chave pl-3 pb-1.5 pr-1';
+      const divisorSpot = makeSpot('div-divisor', 'min-w-[100px] px-3 h-11 text-3xl font-bold justify-start', { maxLen: 9 });
+      chaveBox.appendChild(divisorSpot);
+      rightCol.appendChild(chaveBox);
+
+      const quotientWrap = document.createElement('div');
+      quotientWrap.className = 'pl-3 pt-1.5';
+      const quotientSpot = makeSpot('div-quotient', 'min-w-[100px] px-3 h-11 text-3xl font-bold justify-start', { maxLen: 11 });
+      quotientWrap.appendChild(quotientSpot);
+      rightCol.appendChild(quotientWrap);
+
+      container.appendChild(leftCol);
+      container.appendChild(rightCol);
+
+      directProblemArea.appendChild(container);
+    }
+
+    /* ---------------- INLINE FALLBACK ---------------- */
+    function renderInlineFallbackWorkspace(page, st) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex flex-col gap-3 w-full py-2';
+
+      const eqRow = document.createElement('div');
+      eqRow.className = 'flex flex-wrap items-center gap-2 text-3xl font-bold graphite-ink';
+
+      const pretty = st.raw
+        .replace(/\*/g, ' × ')
+        .replace(/\//g, ' ÷ ')
+        .replace(/-/g, ' − ');
+
+      const exprSpan = document.createElement('span');
+      exprSpan.textContent = `${pretty} =`;
+      eqRow.appendChild(exprSpan);
+
+      eqRow.appendChild(makeSpot('inline-ans', 'min-w-[110px] px-3 h-11 text-3xl font-bold', { maxLen: 12 }));
+      wrap.appendChild(eqRow);
+
+      directProblemArea.appendChild(wrap);
+    }
+
+    /**********************************************************************
+     * 6. BORDERLESS BRAZILIAN MMC DECOMPOSITION TABLE
+     **********************************************************************/
+    function renderMmcTable(page) {
+      mmcTableMount.innerHTML = '';
+      const cols = page.structure.mmcCols || 2;
+
+      const tableWrap = document.createElement('div');
+      tableWrap.className = 'inline-flex flex-col select-none';
+
+      const bodyWrap = document.createElement('div');
+      bodyWrap.className = 'inline-flex items-stretch';
+
+      const leftSide = document.createElement('div');
+      leftSide.className = 'flex flex-col gap-1.5 pr-3';
+
+      const rightSide = document.createElement('div');
+      rightSide.className = 'flex flex-col gap-1.5 pl-3';
+
+      for (let r = 0; r < page.mmcRows; r++) {
+        const lRow = document.createElement('div');
+        lRow.className = 'flex items-center gap-1 h-9';
+
+        for (let c = 0; c < cols; c++) {
+          lRow.appendChild(makeSpot(`mmc-l-${r}-${c}`, 'w-11 h-9 text-xl font-bold', { maxLen: 4 }));
+          if (c < cols - 1) {
+            const comma = document.createElement('span');
+            comma.className = 'text-xl font-bold graphite-ink opacity-65 mr-0.5';
+            comma.textContent = ',';
+            lRow.appendChild(comma);
+          }
+        }
+        leftSide.appendChild(lRow);
+
+        const rRow = document.createElement('div');
+        rRow.className = 'flex items-center h-9';
+        rRow.appendChild(makeSpot(`mmc-r-${r}`, 'w-12 h-9 text-xl font-bold', { maxLen: 4 }));
+        rightSide.appendChild(rRow);
+      }
+
+      const vLine = document.createElement('div');
+      vLine.className = 'pencil-vbar self-stretch';
+
+      bodyWrap.appendChild(leftSide);
+      bodyWrap.appendChild(vLine);
+      bodyWrap.appendChild(rightSide);
+      tableWrap.appendChild(bodyWrap);
+
+      // Footer row: `+` add-row button on left; `MMC = [ ]` result field on right
+      const footerRow = document.createElement('div');
+      footerRow.className = 'flex items-center justify-between gap-3 mt-1.5';
+
+      const addRowBtn = document.createElement('button');
+      addRowBtn.type = 'button';
+      addRowBtn.title = 'Add another decomposition row';
+      addRowBtn.className = 'text-lg font-bold pen-ink opacity-75 hover:opacity-100 px-2 py-0.5 rounded-lg hover:bg-white/50';
+      addRowBtn.textContent = '+';
+      addRowBtn.addEventListener('click', () => {
+        page.mmcRows++;
+        renderMmcTable(page);
+        setActiveSpot(`mmc-l-${page.mmcRows - 1}-0`);
+      });
+
+      const productCol = document.createElement('div');
+      productCol.className = 'flex flex-col items-end';
+      const pBar = document.createElement('div');
+      pBar.className = 'pencil-hbar w-24 mb-1.5';
+      productCol.appendChild(pBar);
+
+      const mmcResLine = document.createElement('div');
+      mmcResLine.className = 'flex items-center gap-1.5';
+      const mmcLbl = document.createElement('span');
+      mmcLbl.className = 'text-base font-bold graphite-ink opacity-80';
+      mmcLbl.textContent = 'MMC =';
+      mmcResLine.appendChild(mmcLbl);
+      mmcResLine.appendChild(makeSpot('mmc-result', 'w-14 h-9 text-xl font-bold', { maxLen: 5 }));
+      productCol.appendChild(mmcResLine);
+
+      footerRow.appendChild(addRowBtn);
+      footerRow.appendChild(productCol);
+      tableWrap.appendChild(footerRow);
+
+      mmcTableMount.appendChild(tableWrap);
+    }
+
+    mmcToggleBtn.addEventListener('click', () => {
+      const page = getPage();
+      page.mmcOpen = !page.mmcOpen;
+      mmcSection.classList.toggle('hidden', !page.mmcOpen);
+      if (page.mmcOpen) {
+        renderMmcTable(page);
+        setActiveSpot('mmc-l-0-0');
+        mmcSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
+    document.getElementById('hideMmcBtn').addEventListener('click', () => {
+      const page = getPage();
+      page.mmcOpen = false;
+      mmcSection.classList.add('hidden');
+    });
+
+    /**********************************************************************
+     * 7. FOCUS, TYPING & IMMEDIATE ERROR CLEARING ON EDIT
+     **********************************************************************/
+    function getCurrentPageSpotIds() {
+      return Array.from(document.querySelectorAll('[data-spot-id]')).map(el => el.dataset.spotId);
+    }
+
+    function setActiveSpot(spotId) {
+      state.activeSpotId = spotId;
+      refreshActiveHighlight();
+    }
+
+    function refreshActiveHighlight() {
+      document.querySelectorAll('[data-spot-id]').forEach(el => {
+        el.classList.toggle('active-spot', el.dataset.spotId === state.activeSpotId);
+      });
+    }
+
+    function clearCellMarkOnEdit(spotId) {
+      const page = getPage();
+      if (page.cellMarks[spotId]) {
+        delete page.cellMarks[spotId];
+        const el = document.querySelector(`[data-spot-id="${spotId}"]`);
+        if (el) el.classList.remove('err-vivid', 'err-soft', 'ok-result');
+      }
+      page.feedbackState = null;
+      clearFeedbackBanner();
+    }
+
+    function updateSpotDOM(spotId) {
+      const page = getPage();
+      const el = document.querySelector(`[data-spot-id="${spotId}"]`);
+      if (el) el.textContent = page.values[spotId] || '';
+    }
+
+    function moveInColumnRow(el, delta) {
+      const group = el.dataset.colGroup;
+      const idx = parseInt(el.dataset.colIndex || '-1', 10);
+      if (!group || idx < 0) return false;
+      const target = document.querySelector(`[data-col-group="${group}"][data-col-index="${idx + delta}"]`);
+      if (target) {
+        setActiveSpot(target.dataset.spotId);
+        return true;
+      }
+      return false;
+    }
+
+    function handleInputKey(key) {
+      const page = getPage();
+      const validIds = getCurrentPageSpotIds();
+      if (!validIds.length) return;
+
+      if (!state.activeSpotId || !validIds.includes(state.activeSpotId)) {
+        setActiveSpot(pickInitialFocusSpot(page.structure, validIds, page));
+      }
+
+      const activeEl = document.querySelector(`[data-spot-id="${state.activeSpotId}"]`);
+      if (!activeEl) return;
+
+      if (key === 'NEXT_SPOT') {
+        const idx = validIds.indexOf(state.activeSpotId);
+        const nextId = validIds[(idx + 1) % validIds.length];
+        setActiveSpot(nextId);
+        return;
+      }
+
+      if (key === 'ARROW_LEFT') {
+        if (!moveInColumnRow(activeEl, -1)) {
+          const idx = validIds.indexOf(state.activeSpotId);
+          if (idx > 0) setActiveSpot(validIds[idx - 1]);
+        }
+        return;
+      }
+
+      if (key === 'ARROW_RIGHT') {
+        if (!moveInColumnRow(activeEl, 1)) {
+          const idx = validIds.indexOf(state.activeSpotId);
+          if (idx < validIds.length - 1) setActiveSpot(validIds[idx + 1]);
+        }
+        return;
+      }
+
+      const isSingleCol = activeEl.dataset.singleCol === '1';
+      let current = page.values[state.activeSpotId] || '';
+
+      if (key === 'BACKSPACE') {
+        if (isSingleCol) {
+          if (current !== '') {
+            page.values[state.activeSpotId] = '';
+            clearCellMarkOnEdit(state.activeSpotId);
+            updateSpotDOM(state.activeSpotId);
+          } else if (moveInColumnRow(activeEl, 1)) {
+            page.values[state.activeSpotId] = '';
+            clearCellMarkOnEdit(state.activeSpotId);
+            updateSpotDOM(state.activeSpotId);
+          }
+        } else {
+          page.values[state.activeSpotId] = current.slice(0, -1);
+          clearCellMarkOnEdit(state.activeSpotId);
+          updateSpotDOM(state.activeSpotId);
+        }
+        return;
+      }
+
+      if (key === '−') key = '-';
+      if (!/^[0-9.,+\-]$/.test(key)) return;
+
+      if (isSingleCol) {
+        page.values[state.activeSpotId] = key;
+        clearCellMarkOnEdit(state.activeSpotId);
+        updateSpotDOM(state.activeSpotId);
+        return;
+      }
+
+      const maxLen = parseInt(activeEl.dataset.maxLen || '8', 10);
+      if (current.length >= maxLen) return;
+      if ((key === '.' || key === ',') && (current.includes('.') || current.includes(','))) return;
+      if ((key === '-' || key === '+') && current.length > 0) return;
+
+      page.values[state.activeSpotId] = current + key;
+      clearCellMarkOnEdit(state.activeSpotId);
+      updateSpotDOM(state.activeSpotId);
+    }
+
+    document.querySelectorAll('#keypadGrid [data-key]').forEach(btn => {
+      btn.addEventListener('click', () => handleInputKey(btn.dataset.key));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!document.getElementById('sheetOverlay').classList.contains('hidden')) return;
+      if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        handleInputKey(e.key);
+      } else if (e.key === '.' || e.key === ',' || e.key === '-' || e.key === '+') {
+        e.preventDefault();
+        handleInputKey(e.key);
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        handleInputKey('BACKSPACE');
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        handleInputKey('NEXT_SPOT');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleInputKey('ARROW_LEFT');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleInputKey('ARROW_RIGHT');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        validateProblemAndWorking();
+      }
+    });
+
+    /**********************************************************************
+     * 8. GRANULAR STEP-BY-STEP WORKING + FINAL RESULT VALIDATION ENGINE
+     *
+     * Every validator returns:
+     *   {
+     *     resultEmpty: boolean,
+     *     resultOk: boolean,
+     *     wrongResultIds: Set<string>,
+     *     wrongBodyIds: Set<string>,
+     *     rightResultIds: Set<string>
+     *   }
+     **********************************************************************/
+
+    /* ---------------- 8A. FRACTION & MMC VALIDATION ---------------- */
+    function checkSingleFractionSlot(page, slotIdx, expectedRat) {
+      const nId = `fslot-${slotIdx}-n`;
+      const dId = `fslot-${slotIdx}-d`;
+      const nStr = (page.values[nId] || '').trim();
+      const dStr = (page.values[dId] || '').trim();
+
+      if (!nStr && !dStr) {
+        return { filled: false, ok: false, wrongIds: [], filledIds: [] };
+      }
+
+      // Allow integer answer in top box when expected denominator is 1 (e.g., 6/2 -> 3)
+      if (nStr && !dStr) {
+        try {
+          const topRat = parseNumberStringToRational(nStr);
+          if (topRat.equals(expectedRat)) {
+            return { filled: true, ok: true, wrongIds: [], filledIds: [nId] };
+          }
+        } catch {}
+        return { filled: true, ok: false, wrongIds: [nId, dId], filledIds: [nId] };
+      }
+
+      if (!nStr && dStr) {
+        return { filled: true, ok: false, wrongIds: [nId], filledIds: [dId] };
+      }
+
+      // Both numerator and denominator are filled — pinpoint whether numerator, denominator, or both violate equivalence!
+      let nRat, dRat;
+      try { nRat = parseNumberStringToRational(nStr); } catch { nRat = null; }
+      try { dRat = parseNumberStringToRational(dStr); } catch { dRat = null; }
+
+      if (!nRat || !dRat || dRat.n === 0n) {
+        const bad = [];
+        if (!nRat) bad.push(nId);
+        if (!dRat || dRat.n === 0n) bad.push(dId);
+        return { filled: true, ok: false, wrongIds: bad, filledIds: [nId, dId] };
+      }
+
+      const combined = nRat.div(dRat);
+      if (combined.equals(expectedRat)) {
+        return { filled: true, ok: true, wrongIds: [], filledIds: [nId, dId] };
+      }
+
+      // Pinpoint which part is off:
+      // If denominator is a valid integer multiple `k` of expectedRat.d (i.e. student chose valid common denominator `d`),
+      // then the denominator is right and ONLY the numerator is wrong!
+      if (dRat.d === 1n && dRat.n > 0n && expectedRat.d !== 0n && (dRat.n % expectedRat.d === 0n)) {
+        return { filled: true, ok: false, wrongIds: [nId], filledIds: [nId, dId] };
+      }
+      // Conversely, if numerator matches expected numerator * k for an integer k > 0, denominator is the wrong cell!
+      if (nRat.d === 1n && expectedRat.n !== 0n && (nRat.n % expectedRat.n === 0n)) {
+        const k = nRat.n / expectedRat.n;
+        if (k > 0n) {
+          return { filled: true, ok: false, wrongIds: [dId], filledIds: [nId, dId] };
+        }
+      }
+
+      return { filled: true, ok: false, wrongIds: [nId, dId], filledIds: [nId, dId] };
+    }
+
+    function validateMmcTableWorking(page, st, wrongBodyIds) {
+      const cols = st.mmcCols || 2;
+      const targets = st.mmcTargets || [];
+
+      // Check whether any cell in the MMC table is filled at all
+      let anyMmcFilled = false;
+      for (let r = 0; r < page.mmcRows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((page.values[`mmc-l-${r}-${c}`] || '').trim() !== '') anyMmcFilled = true;
+        }
+        if ((page.values[`mmc-r-${r}`] || '').trim() !== '') anyMmcFilled = true;
+      }
+      const resStr = (page.values['mmc-result'] || '').trim();
+      if (resStr !== '') anyMmcFilled = true;
+      if (!anyMmcFilled) return;
+
+      // 1. Validate Row 0 left numbers (if filled, must match the problem's denominators in any order or column order)
+      const row0Vals = [];
+      let row0Any = false;
+      for (let c = 0; c < cols; c++) {
+        const raw = (page.values[`mmc-l-0-${c}`] || '').trim();
+        if (raw !== '') row0Any = true;
+        row0Vals.push({ c, raw, val: parsePositiveBigInt(raw) });
+      }
+
+      if (row0Any) {
+        // Check against target denominators (allow either exact column order OR permutation of denominators)
+        const targetCounts = new Map();
+        targets.forEach(t => targetCounts.set(t.toString(), (targetCounts.get(t.toString()) || 0) + 1));
+
+        // First mark cells that matched in exact column position so permutation check works naturally
+        const matchedCols = new Set();
+        row0Vals.forEach(item => {
+          if (item.val !== null && targets[item.c] !== undefined && item.val === targets[item.c]) {
+            const key = item.val.toString();
+            targetCounts.set(key, targetCounts.get(key) - 1);
+            matchedCols.add(item.c);
+          }
+        });
+
+        row0Vals.forEach(item => {
+          if (matchedCols.has(item.c)) return;
+          if (item.raw === '') return;
+          if (item.val === null) {
+            wrongBodyIds.add(`mmc-l-0-${item.c}`);
+            return;
+          }
+          const key = item.val.toString();
+          if ((targetCounts.get(key) || 0) > 0) {
+            targetCounts.set(key, targetCounts.get(key) - 1);
+          } else {
+            wrongBodyIds.add(`mmc-l-0-${item.c}`);
+          }
+        });
+      }
+
+      // 2. Validate row-by-row simultaneous division
+      const validFactors = [];
+      for (let r = 0; r < page.mmcRows; r++) {
+        const fId = `mmc-r-${r}`;
+        const fRaw = (page.values[fId] || '').trim();
+        const leftNums = [];
+        let leftAny = false;
+        for (let c = 0; c < cols; c++) {
+          const raw = (page.values[`mmc-l-${r}-${c}`] || '').trim();
+          if (raw !== '') leftAny = true;
+          leftNums.push({ c, raw, val: parsePositiveBigInt(raw) });
+        }
+
+        // Check factor f on row r
+        let fVal = null;
+        if (fRaw !== '') {
+          fVal = parsePositiveBigInt(fRaw);
+          if (fVal === null || fVal < 2n) {
+            wrongBodyIds.add(fId);
+            fVal = null;
+          } else {
+            // Reference numbers on row r (use student's row r numbers if valid, else targets on r=0)
+            const refRow = leftNums.map((x, idx) => x.val !== null ? x.val : (r === 0 ? targets[idx] : null));
+            const knownRefs = refRow.filter(v => v !== null);
+            if (knownRefs.length > 0) {
+              const dividesAtLeastOne = knownRefs.some(v => v > 1n && v % fVal === 0n);
+              if (!dividesAtLeastOne) {
+                wrongBodyIds.add(fId);
+              } else {
+                validFactors.push(fVal);
+              }
+            } else {
+              validFactors.push(fVal);
+            }
+          }
+        }
+
+        // Check transition from row r to row r + 1 if row r + 1 has any filled cells
+        if (r + 1 < page.mmcRows) {
+          let nextAny = false;
+          for (let c = 0; c < cols; c++) {
+            if ((page.values[`mmc-l-${r + 1}-${c}`] || '').trim() !== '') nextAny = true;
+          }
+          if (nextAny) {
+            if (fVal === null) {
+              // Missing or invalid divisor on row r makes transition unverifiable -> flag divisor
+              if (fRaw === '') wrongBodyIds.add(fId);
+            } else {
+              for (let c = 0; c < cols; c++) {
+                const nextId = `mmc-l-${r + 1}-${c}`;
+                const nextRaw = (page.values[nextId] || '').trim();
+                if (nextRaw === '') continue;
+
+                const nextVal = parsePositiveBigInt(nextRaw);
+                const prevVal = leftNums[c].val !== null ? leftNums[c].val : (r === 0 ? targets[c] : null);
+
+                if (nextVal === null) {
+                  wrongBodyIds.add(nextId);
+                } else if (prevVal !== null) {
+                  const expectedNext = (prevVal % fVal === 0n) ? (prevVal / fVal) : prevVal;
+                  if (nextVal !== expectedNext) {
+                    wrongBodyIds.add(nextId);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Validate `MMC = [val]` result spot if filled
+      if (resStr !== '') {
+        const resVal = parsePositiveBigInt(resStr);
+        if (resVal === null || resVal !== st.trueLcm) {
+          wrongBodyIds.add('mmc-result');
+        }
+      }
+    }
+
+    function validateFractionProblem(page, st, expected) {
+      const wrongResultIds = new Set();
+      const wrongBodyIds = new Set();
+      const rightResultIds = new Set();
+
+      // Determine which `= [num]/[den]` slot is the Final Result (last filled in eqChainSlots, or last eqChainSlot if none filled)
+      const eqSlots = page.eqChainSlots || [0];
+      let finalSlotIdx = eqSlots[0];
+      for (let i = eqSlots.length - 1; i >= 0; i--) {
+        const sIdx = eqSlots[i];
+        const nStr = (page.values[`fslot-${sIdx}-n`] || '').trim();
+        const dStr = (page.values[`fslot-${sIdx}-d`] || '').trim();
+        if (nStr !== '' || dStr !== '') {
+          finalSlotIdx = sIdx;
+          break;
+        }
+      }
+
+      // 1. Validate Final Result slot
+      const finalCheck = checkSingleFractionSlot(page, finalSlotIdx, expected);
+      let resultEmpty = !finalCheck.filled;
+      let resultOk = finalCheck.filled && finalCheck.ok;
+
+      if (!finalCheck.filled) {
+        wrongResultIds.add(`fslot-${finalSlotIdx}-n`);
+        wrongResultIds.add(`fslot-${finalSlotIdx}-d`);
+      } else if (!finalCheck.ok) {
+        finalCheck.wrongIds.forEach(id => wrongResultIds.add(id));
+      } else {
+        finalCheck.filledIds.forEach(id => rightResultIds.add(id));
+      }
+
+      // 2. Validate Working Steps: intermediate operand equivalent fractions `[n1]/[d1] ± [n2]/[d2]` or `[a]/[b] × [d]/[c]`
+      const workingOps = page.workingOperandSlots || [];
+      let anyWorkingOpFilled = false;
+      const workingChecks = workingOps.map(w => {
+        const chk = checkSingleFractionSlot(page, w.slotIdx, w.expectedRat);
+        if (chk.filled) anyWorkingOpFilled = true;
+        if (chk.filled && !chk.ok) {
+          chk.wrongIds.forEach(id => wrongBodyIds.add(id));
+        }
+        return { ...w, chk };
+      });
+
+      // Also for common_den (`+`/`-`), if both equivalent fraction denominators are filled and individually equivalent
+      // to op1 and op2, verify they share a common denominator before adding/subtracting!
+      if (st.stepTemplate === 'common_den' && anyWorkingOpFilled && workingChecks.length >= 2) {
+        const filledDens = workingChecks
+          .map(w => ({
+            dId: `fslot-${w.slotIdx}-d`,
+            dVal: parsePositiveBigInt(page.values[`fslot-${w.slotIdx}-d`] || '')
+          }))
+          .filter(x => x.dVal !== null);
+
+        if (filledDens.length >= 2) {
+          const firstDen = filledDens[0].dVal;
+          const allMatch = filledDens.every(x => x.dVal === firstDen);
+          if (!allMatch) {
+            // Highlight denominators that aren't a common multiple of all original denominators
+            filledDens.forEach(x => {
+              if (x.dVal % st.trueLcm !== 0n) {
+                wrongBodyIds.add(x.dId);
+              }
+            });
+          }
+        }
+      }
+
+      // 3. Validate any earlier `= [num]/[den]` steps before finalSlotIdx (e.g. unsimplified sum before simplifying)
+      for (const sIdx of eqSlots) {
+        if (sIdx === finalSlotIdx) continue;
+        const chk = checkSingleFractionSlot(page, sIdx, expected);
+        if (chk.filled && !chk.ok) {
+          chk.wrongIds.forEach(id => wrongBodyIds.add(id));
+        }
+      }
+
+      // 4. Validate MMC table cells if any are filled
+      validateMmcTableWorking(page, st, wrongBodyIds);
+
+      return { resultEmpty, resultOk, wrongResultIds, wrongBodyIds, rightResultIds };
+    }
+
+    /* ---------------- 8B. VERTICAL ADDITION / SUBTRACTION VALIDATION ---------------- */
+    function computeExpectedAddSubColumns(grid, st, expectedRat) {
+      const cols = grid.totalCols;
+      const digitCols = [];
+      for (let c = 0; c < cols; c++) {
+        if (c !== grid.sepCol) digitCols.push(c);
+      }
+
+      const topDigits = digitCols.map(c => parseInt(grid.topChars[c] || '0', 10));
+      const botDigits = digitCols.map(c => parseInt(grid.botChars[c] || '0', 10));
+
+      // Compute valid carry / borrow annotations for each column index
+      const validCarrySets = new Map(); // gridCol -> Set<number>
+      digitCols.forEach(c => validCarrySets.set(c, new Set()));
+
+      if (st.op === '+') {
+        let carry = 0;
+        for (let k = digitCols.length - 1; k >= 0; k--) {
+          if (carry > 0) {
+            validCarrySets.get(digitCols[k]).add(carry);
+          }
+          const sum = topDigits[k] + botDigits[k] + carry;
+          carry = Math.floor(sum / 10);
+        }
+      } else {
+        // Subtraction borrows: students in Brazil commonly write above column k either:
+        // - the borrowed diminished digit (e.g. `4` when `5` lent `1` to the right, or `14` if it also borrowed `10`),
+        // - `1` / `-1` to mark lending, OR `1` / `10` / `10 + d` on the receiving column!
+        const workTop = [...topDigits];
+        const borrowedFrom = Array(digitCols.length).fill(false);
+        const borrowedInto = Array(digitCols.length).fill(false);
+
+        for (let k = digitCols.length - 1; k >= 0; k--) {
+          if (workTop[k] < botDigits[k]) {
+            if (k - 1 >= 0) {
+              workTop[k] += 10;
+              borrowedInto[k] = true;
+              workTop[k - 1] -= 1;
+              borrowedFrom[k - 1] = true;
+            }
+          }
+        }
+
+        for (let k = 0; k < digitCols.length; k++) {
+          const allowed = validCarrySets.get(digitCols[k]);
+          if (borrowedFrom[k] || borrowedInto[k]) {
+            allowed.add(workTop[k]); // Exact adjusted digit after lending/borrowing (most standard Brazilian method)
+          }
+          if (borrowedFrom[k]) {
+            allowed.add(topDigits[k] - 1);
+            allowed.add(-1);
+            allowed.add(1);
+          }
+          if (borrowedInto[k]) {
+            allowed.add(1);
+            allowed.add(10);
+            allowed.add(topDigits[k] + 10);
+          }
+        }
+      }
+
+      // Expected column-by-column result characters aligned to grid
+      const expectedChars = Array(cols).fill('');
+      const decStr = rationalToDecimalString(expectedRat, st.sep, grid.maxDec);
+
+      if (decStr !== null) {
+        if (grid.sepCol >= 0) {
+          const [intPart, fracPart = ''] = decStr.split(st.sep);
+          expectedChars[grid.sepCol] = st.sep;
+
+          // Place integer characters right-aligned before sepCol
+          for (let i = 0; i < intPart.length; i++) {
+            const targetCol = grid.sepCol - intPart.length + i;
+            if (targetCol >= 0) expectedChars[targetCol] = intPart[i];
+          }
+          // Place fractional characters left-aligned after sepCol
+          for (let i = 0; i < fracPart.length; i++) {
+            const targetCol = grid.sepCol + 1 + i;
+            if (targetCol < cols) expectedChars[targetCol] = fracPart[i];
+          }
+        } else {
+          for (let i = 0; i < decStr.length; i++) {
+            const targetCol = cols - decStr.length + i;
+            if (targetCol >= 0) expectedChars[targetCol] = decStr[i];
+          }
+        }
+      }
+
+      return { expectedChars, validCarrySets };
+    }
+
+    function validateVerticalAddSub(page, st, expected) {
+      const grid = page.verticalGrid || buildVerticalAddSubGrid(st);
+      const cols = grid.totalCols;
+      const { expectedChars, validCarrySets } = computeExpectedAddSubColumns(grid, st, expected);
+
+      const wrongResultIds = new Set();
+      const wrongBodyIds = new Set();
+      const rightResultIds = new Set();
+
+      // 1. Validate bottom Result row (`vans-0-c`)
+      let combined = '';
+      const filledResultCols = [];
+      for (let c = 0; c < cols; c++) {
+        const v = (page.values[`vans-0-${c}`] || '').trim();
+        if (v !== '') {
+          combined += v;
+          filledResultCols.push(c);
+        }
+      }
+
+      const resultEmpty = combined.length === 0;
+      let numericMatch = false;
+      if (!resultEmpty) {
+        try {
+          numericMatch = parseNumberStringToRational(combined).equals(expected);
+        } catch {
+          numericMatch = false;
+        }
+      }
+
+      // Check per-column characters so we mark ONLY the wrong digit cells
+      let anyColumnMismatch = false;
+      for (let c = 0; c < cols; c++) {
+        const spotId = `vans-0-${c}`;
+        const actual = (page.values[spotId] || '').trim().replace('−', '-');
+        const exp = expectedChars[c];
+
+        if (actual === '' && exp === '') continue;
+
+        // Allow '.' or ',' interchangeably in the separator column
+        if (c === grid.sepCol && (actual === '.' || actual === ',')) {
+          rightResultIds.add(spotId);
+          continue;
+        }
+
+        // Allow an optional leading '0' in empty leading overflow column or omitted trailing decimal '0' when numericMatch is true
+        if (numericMatch) {
+          if (exp === '' && actual === '0' && c === 0) {
+            rightResultIds.add(spotId);
+            continue;
+          }
+          if (actual === '' && exp === '0' && grid.sepCol >= 0 && c > grid.sepCol) {
+            continue;
+          }
+        }
+
+        if (actual !== exp) {
+          anyColumnMismatch = true;
+          wrongResultIds.add(spotId);
+        } else if (actual !== '') {
+          rightResultIds.add(spotId);
+        }
+      }
+
+      const resultOk = !resultEmpty && numericMatch && !anyColumnMismatch;
+      if (!resultOk && wrongResultIds.size === 0) {
+        if (filledResultCols.length > 0) {
+          filledResultCols.forEach(c => wrongResultIds.add(`vans-0-${c}`));
+        } else {
+          for (let c = 1; c < cols; c++) wrongResultIds.add(`vans-0-${c}`);
+        }
+      }
+
+      // 2. Validate Top Carry / Borrow cells (`vcarry-c`) — empty cells are unpenalized
+      for (let c = 0; c < cols; c++) {
+        if (c === grid.sepCol) continue;
+        const cId = `vcarry-${c}`;
+        const raw = (page.values[cId] || '').trim();
+        if (raw === '') continue;
+
+        const parsed = parseSignedInt(raw);
+        const allowed = validCarrySets.get(c);
+        if (parsed === null || !allowed || !allowed.has(parsed)) {
+          wrongBodyIds.add(cId);
+        }
+      }
+
+      return { resultEmpty, resultOk, wrongResultIds, wrongBodyIds, rightResultIds };
+    }
+
+    /* ---------------- 8C. VERTICAL MULTIPLICATION VALIDATION ---------------- */
+    function compareRightAlignedDigits(page, rowPrefix, cols, expectedStr, allowDecimalSep = true) {
+      // Compares a row of `cols` single-char cells against `expectedStr` right-aligned (or shifted if user aligned neatly)
+      const actualArr = [];
+      const filledCols = [];
+      for (let c = 0; c < cols; c++) {
+        const ch = (page.values[`${rowPrefix}-${c}`] || '').trim().replace('−', '-');
+        actualArr.push(ch);
+        if (ch !== '') filledCols.push(c);
+      }
+
+      const combined = actualArr.join('');
+      if (!combined) return { empty: true, ok: false, wrongIds: [], rightIds: [] };
+
+      // Find best alignment offset where student wrote the number (most commonly right-aligned to the rightmost column)
+      const normExpected = expectedStr.replace(/[.,]/g, '.');
+      const expLen = expectedStr.length;
+
+      // Default right-aligned start column:
+      let bestStart = cols - expLen;
+
+      // Also check if student placed decimal separator in another column or shifted by 1 column
+      let bestMismatches = Infinity;
+      for (let start = 0; start <= cols - expLen; start++) {
+        let mismatches = 0;
+        for (let c = 0; c < cols; c++) {
+          const expCh = (c >= start && c < start + expLen) ? expectedStr[c - start] : '';
+          const actCh = actualArr[c];
+          const bothSep = allowDecimalSep && (actCh === '.' || actCh === ',') && (expCh === '.' || expCh === ',');
+          if (!bothSep && actCh !== expCh) mismatches++;
+        }
+        if (mismatches < bestMismatches) {
+          bestMismatches = mismatches;
+          bestStart = start;
+        }
+      }
+
+      const wrongIds = [];
+      const rightIds = [];
+      for (let c = 0; c < cols; c++) {
+        const spotId = `${rowPrefix}-${c}`;
+        const expCh = (c >= bestStart && c < bestStart + expLen) ? expectedStr[c - bestStart] : '';
+        const actCh = actualArr[c];
+        if (actCh === '' && expCh === '') continue;
+
+        const bothSep = allowDecimalSep && (actCh === '.' || actCh === ',') && (expCh === '.' || expCh === ',');
+        if (bothSep || actCh === expCh) {
+          if (actCh !== '') rightIds.push(spotId);
+        } else {
+          wrongIds.push(spotId);
+        }
+      }
+
+      return {
+        empty: false,
+        ok: wrongIds.length === 0,
+        wrongIds,
+        rightIds
+      };
+    }
+
+    function validateVerticalMul(page, st, expected) {
+      const grid = page.verticalGrid || buildVerticalMulGrid(st);
+      const cols = grid.totalCols;
+      const wrongResultIds = new Set();
+      const wrongBodyIds = new Set();
+      const rightResultIds = new Set();
+
+      const finalRowIdx = page.extraMulRows; // 0 when 1-digit, >0 when partial products shown
+
+      // 1. Validate Final Bottom Row against exact expected answer
+      const expectedDecStr = rationalToDecimalString(expected, st.sep, 0);
+      // Also prepare raw un-trimmed decimal scale version in case student wrote trailing zero (e.g. `12.5 * 4 = 50.0` or `50`)
+      const lFracLen = (st.leftStr.split(/[.,]/)[1] || '').length;
+      const rFracLen = (st.rightStr.split(/[.,]/)[1] || '').length;
+      const rawScaleStr = (lFracLen + rFracLen > 0)
+        ? rationalToDecimalString(expected, st.sep, lFracLen + rFracLen)
+        : expectedDecStr;
+
+      const checkTrimmed = compareRightAlignedDigits(page, `vans-${finalRowIdx}`, cols, expectedDecStr, true);
+      const checkScaled = (rawScaleStr && rawScaleStr !== expectedDecStr)
+        ? compareRightAlignedDigits(page, `vans-${finalRowIdx}`, cols, rawScaleStr, true)
+        : null;
+
+      let chosenFinal = checkTrimmed;
+      if (checkScaled && (checkScaled.ok || (!checkTrimmed.ok && checkScaled.wrongIds.length < checkTrimmed.wrongIds.length))) {
+        chosenFinal = checkScaled;
+      }
+
+      const resultEmpty = chosenFinal.empty;
+      const resultOk = !resultEmpty && chosenFinal.ok;
+
+      if (resultEmpty) {
+        for (let c = Math.max(0, cols - expectedDecStr.length); c < cols; c++) {
+          wrongResultIds.add(`vans-${finalRowIdx}-${c}`);
+        }
+      } else if (!resultOk) {
+        chosenFinal.wrongIds.forEach(id => wrongResultIds.add(id));
+      } else {
+        chosenFinal.rightIds.forEach(id => rightResultIds.add(id));
+      }
+
+      // 2. Compute valid carries and expected partial products from integer digits of top × bottom
+      const topDigitCols = [];
+      for (let c = 0; c < cols; c++) {
+        if (/^\d$/.test(grid.topChars[c])) {
+          topDigitCols.push({ col: c, digit: parseInt(grid.topChars[c], 10) });
+        }
+      }
+      const botDigits = st.rightStr.replace(/[^0-9]/g, '').split('').map(d => parseInt(d, 10));
+      const topIntBig = BigInt(st.leftStr.replace(/[^0-9]/g, '') || '0');
+
+      // Valid carry values per column across all multiplier digits
+      const validCarrySets = new Map();
+      for (let c = 0; c < cols; c++) validCarrySets.set(c, new Set());
+
+      // Reverse multiplier digits (units first, tens second, ...)
+      const revBotDigits = [...botDigits].reverse();
+      revBotDigits.forEach(mDigit => {
+        let carry = 0;
+        for (let k = topDigitCols.length - 1; k >= 0; k--) {
+          const prod = topDigitCols[k].digit * mDigit + carry;
+          carry = Math.floor(prod / 10);
+          if (carry > 0) {
+            // Carry belongs above the next digit column to the left (or overflow column immediately to the left of topDigitCols[0])
+            const targetCol = k > 0 ? topDigitCols[k - 1].col : (topDigitCols[0].col - 1);
+            if (targetCol >= 0) validCarrySets.get(targetCol).add(carry);
+          }
+        }
+      });
+
+      // Validate carry cells (`vcarry-c`)
+      for (let c = 0; c < cols; c++) {
+        const cId = `vcarry-${c}`;
+        const raw = (page.values[cId] || '').trim();
+        if (raw === '') continue;
+        const parsed = parseSignedInt(raw);
+        const allowed = validCarrySets.get(c);
+        if (parsed === null || !allowed || !allowed.has(parsed)) {
+          wrongBodyIds.add(cId);
+        }
+      }
+
+      // 3. Validate Partial Product Rows (`vans-0` .. `vans-(finalRowIdx - 1)`) when multi-digit rows are present
+      if (finalRowIdx > 0) {
+        for (let r = 0; r < finalRowIdx; r++) {
+          // Check if student wrote anything in partial row r
+          let anyInRow = false;
+          for (let c = 0; c < cols; c++) {
+            if ((page.values[`vans-${r}-${c}`] || '').trim() !== '') anyInRow = true;
+          }
+          if (!anyInRow) continue;
+
+          if (r < revBotDigits.length) {
+            const mDigit = BigInt(revBotDigits[r]);
+            const rawPartStr = (topIntBig * mDigit).toString();
+
+            // In Brazilian schools, shifted partial row r (for r >= 1) can be written with:
+            // Option A: `r` trailing '0's (e.g. `3750`)
+            // Option B: `r` trailing '+' signs (e.g. `375+`)
+            // Option C: `r` trailing blank cells (shifted left by `r` columns!)
+            const candidates = [];
+            candidates.push(rawPartStr + '0'.repeat(r));
+            if (r > 0) {
+              candidates.push(rawPartStr + '+'.repeat(r));
+            }
+
+            let bestCheck = null;
+            for (const candStr of candidates) {
+              const chk = compareRightAlignedDigits(page, `vans-${r}`, cols, candStr, false);
+              if (!bestCheck || chk.wrongIds.length < bestCheck.wrongIds.length) {
+                bestCheck = chk;
+              }
+            }
+
+            // Option C: shifted left by `r` columns with trailing `r` columns left blank
+            if (r > 0) {
+              const wrongShifted = [];
+              const startCol = cols - r - rawPartStr.length;
+              for (let c = 0; c < cols; c++) {
+                const spotId = `vans-${r}-${c}`;
+                const act = (page.values[spotId] || '').trim();
+                const exp = (c >= startCol && c < startCol + rawPartStr.length) ? rawPartStr[c - startCol] : '';
+                if (act !== exp) wrongShifted.push(spotId);
+              }
+              if (!bestCheck || wrongShifted.length < bestCheck.wrongIds.length) {
+                bestCheck = { empty: false, ok: wrongShifted.length === 0, wrongIds: wrongShifted };
+              }
+            }
+
+            if (bestCheck && !bestCheck.ok) {
+              bestCheck.wrongIds.forEach(id => wrongBodyIds.add(id));
+            }
+          } else {
+            // Extra unused partial row with stray numbers -> mark filled cells
+            for (let c = 0; c < cols; c++) {
+              const sId = `vans-${r}-${c}`;
+              if ((page.values[sId] || '').trim() !== '') wrongBodyIds.add(sId);
+            }
+          }
+        }
+      }
+
+      return { resultEmpty, resultOk, wrongResultIds, wrongBodyIds, rightResultIds };
+    }
+
+    /* ---------------- 8D. BRAZILIAN LONG DIVISION (`CHAVE`) VALIDATION ---------------- */
+    function simulateValidDivisionSteps(dividendInt, divisorInt, maxDecSteps = 8) {
+      // Simulates Brazilian long division on positive BigInts `dividendInt ÷ divisorInt`
+      // Collects all valid intermediate numbers that may appear in the working rows on the left:
+      // - Short method: partial remainders & partial dividends after bringing down next digit or decimal '0'
+      // - Explicit subtraction method: subtrahends `qDigit * divisorInt` (positive or with leading `-`), remainders, and partial dividends!
+      const validMagnitudes = new Set();
+      if (divisorInt <= 0n) return validMagnitudes;
+
+      const digits = dividendInt.toString().split('').map(d => BigInt(d));
+      let idx = 0;
+      let current = 0n;
+
+      // Gather initial prefix of dividend >= divisorInt (or entire dividend if dividend < divisor)
+      while (idx < digits.length) {
+        current = current * 10n + digits[idx++];
+        if (current >= divisorInt) break;
+      }
+      validMagnitudes.add(current);
+
+      // Integer division steps
+      while (true) {
+        const qDigit = current / divisorInt;
+        const sub = qDigit * divisorInt;
+        const rem = current - sub;
+
+        validMagnitudes.add(sub);
+        validMagnitudes.add(rem);
+
+        if (idx < digits.length) {
+          current = rem * 10n + digits[idx++];
+          validMagnitudes.add(current);
+        } else {
+          current = rem;
+          break;
+        }
+      }
+
+      // Decimal continuation steps (appending '0's to non-zero remainder)
+      let decStep = 0;
+      while (current > 0n && decStep < maxDecSteps) {
+        current = current * 10n;
+        validMagnitudes.add(current);
+
+        const qDigit = current / divisorInt;
+        const sub = qDigit * divisorInt;
+        const rem = current - sub;
+
+        validMagnitudes.add(sub);
+        validMagnitudes.add(rem);
+
+        current = rem;
+        decStep++;
+      }
+
+      return validMagnitudes;
+    }
+
+    function buildIntegerDivisionPairs(st, page) {
+      // Normalize original problem dividend/divisor AND student's edited dividend/divisor (e.g. `15,5 | 2,5` -> `155 | 25`)
+      const pairs = [];
+
+      function addScaledPair(divdStr, divsStr) {
+        try {
+          const r1 = parseNumberStringToRational(divdStr);
+          const r2 = parseNumberStringToRational(divsStr);
+          if (r2.n <= 0n || r1.n < 0n) return;
+
+          const d1 = (divdStr.trim().split(/[.,]/)[1] || '').length;
+          const d2 = (divsStr.trim().split(/[.,]/)[1] || '').length;
+          const scale = 10n ** BigInt(Math.max(d1, d2));
+
+          const int1 = (r1.n * scale) / r1.d;
+          const int2 = (r2.n * scale) / r2.d;
+          if (int2 > 0n) pairs.push([int1, int2]);
+        } catch {}
+      }
+
+      addScaledPair(st.dividendStr, st.divisorStr);
+
+      const editedDivd = (page.values['div-dividend'] || '').trim();
+      const editedDivs = (page.values['div-divisor'] || '').trim();
+      if (editedDivd && editedDivs) {
+        addScaledPair(editedDivd, editedDivs);
+      }
+
+      return pairs;
+    }
+
+    function validateDivisionChave(page, st, expected) {
+      const wrongResultIds = new Set();
+      const wrongBodyIds = new Set();
+      const rightResultIds = new Set();
+
+      // 1. Validate Quotient (`div-quotient`) as Final Result
+      const qStr = (page.values['div-quotient'] || '').trim();
+      const resultEmpty = qStr === '';
+      let resultOk = false;
+
+      if (resultEmpty) {
+        wrongResultIds.add('div-quotient');
+      } else {
+        try {
+          const qRat = parseNumberStringToRational(qStr);
+          resultOk = qRat.equals(expected);
+        } catch {
+          resultOk = false;
+        }
+        if (resultOk) {
+          rightResultIds.add('div-quotient');
+        } else {
+          wrongResultIds.add('div-quotient');
+        }
+      }
+
+      // 2. Validate Dividend & Divisor spots in case student edited them (e.g. Equalizing decimal places: `15,5 | 2,5` -> `155 | 25`)
+      const divdStr = (page.values['div-dividend'] || '').trim();
+      const divsStr = (page.values['div-divisor'] || '').trim();
+
+      if (!divdStr) {
+        wrongBodyIds.add('div-dividend');
+      }
+      if (!divsStr) {
+        wrongBodyIds.add('div-divisor');
+      }
+      if (divdStr && divsStr) {
+        try {
+          const rDivd = parseNumberStringToRational(divdStr);
+          const rDivs = parseNumberStringToRational(divsStr);
+          if (rDivs.n === 0n || !rDivd.div(rDivs).equals(expected)) {
+            // Check which side changed away from an equivalent ratio
+            const origDivd = parseNumberStringToRational(st.dividendStr);
+            const origDivs = parseNumberStringToRational(st.divisorStr);
+            if (!rDivd.equals(origDivd)) wrongBodyIds.add('div-dividend');
+            if (!rDivs.equals(origDivs)) wrongBodyIds.add('div-divisor');
+            if (rDivd.equals(origDivd) && rDivs.equals(origDivs)) {
+              wrongBodyIds.add('div-dividend');
+            }
+          }
+        } catch {
+          try { parseNumberStringToRational(divdStr); } catch { wrongBodyIds.add('div-dividend'); }
+          try {
+            const rd = parseNumberStringToRational(divsStr);
+            if (rd.n === 0n) wrongBodyIds.add('div-divisor');
+          } catch { wrongBodyIds.add('div-divisor'); }
+        }
+      }
+
+      // 3. Validate Remainder / Subtraction working rows (`div-rem-i`)
+      const validStepValues = new Set();
+      const pairs = buildIntegerDivisionPairs(st, page);
+      pairs.forEach(([d1, d2]) => {
+        const vals = simulateValidDivisionSteps(d1, d2, 8);
+        vals.forEach(v => validStepValues.add(v.toString()));
+      });
+
+      for (let i = 0; i < page.divScratchLines; i++) {
+        const remId = `div-rem-${i}`;
+        const raw = (page.values[remId] || '').trim();
+        if (raw === '') continue;
+
+        // Students may prefix a subtrahend with `-` or `−` (e.g. `-12` or `12`) or write `00` for `0`
+        const stripped = raw.replace(/^[−\-+]\s*/, '');
+        if (!/^\d+$/.test(stripped)) {
+          wrongBodyIds.add(remId);
+          continue;
+        }
+        const valBig = BigInt(stripped);
+        if (!validStepValues.has(valBig.toString())) {
+          wrongBodyIds.add(remId);
+        }
+      }
+
+      return { resultEmpty, resultOk, wrongResultIds, wrongBodyIds, rightResultIds };
+    }
+
+    /* ---------------- 8E. INLINE FALLBACK VALIDATION ---------------- */
+    function validateInlineFallback(page, expected) {
+      const wrongResultIds = new Set();
+      const wrongBodyIds = new Set();
+      const rightResultIds = new Set();
+
+      const ansStr = (page.values['inline-ans'] || '').trim();
+      const resultEmpty = ansStr === '';
+      let resultOk = false;
+
+      if (resultEmpty) {
+        wrongResultIds.add('inline-ans');
+      } else {
+        try {
+          resultOk = parseNumberStringToRational(ansStr).equals(expected);
+        } catch {
+          resultOk = false;
+        }
+        if (resultOk) rightResultIds.add('inline-ans');
+        else wrongResultIds.add('inline-ans');
+      }
+
+      return { resultEmpty, resultOk, wrongResultIds, wrongBodyIds, rightResultIds };
+    }
+
+    /**********************************************************************
+     * 9. THREE-TIER VISUAL FEEDBACK CONTROLLER
+     **********************************************************************/
+    function applyFeedbackBanner(tier, text) {
+      feedbackMsg.textContent = text;
+      feedbackMsg.classList.remove('opacity-0');
+      feedbackMsg.classList.add('opacity-100');
+
+      if (tier === 1) {
+        // Tier 1: Vivid Red when Final Result is wrong
+        feedbackMsg.style.color = '#B71C1C';
+      } else if (tier === 2) {
+        // Tier 2: Warm muted slate/rose when Result is right, but working steps have a mistake
+        feedbackMsg.style.color = '#7E4A4A';
+      } else {
+        // Tier 3: Forest green when Everything is right
+        feedbackMsg.style.color = '#2E6B3E';
+      }
+    }
+
+    function clearFeedbackBanner() {
+      feedbackMsg.classList.remove('opacity-100');
+      feedbackMsg.classList.add('opacity-0');
+    }
+
+    function validateProblemAndWorking() {
+      const page = getPage();
+      const st = page.structure;
+      const rawProblem = state.problems[state.currentIndex];
+
+      let expected;
+      try {
+        expected = evaluateExpression(rawProblem);
+      } catch {
+        applyFeedbackBanner(1, 'Invalid problem expression.');
+        return;
+      }
+
+      let report;
+      if (st.kind === 'fraction') {
+        report = validateFractionProblem(page, st, expected);
+      } else if (st.kind === 'vertical_addsub') {
+        report = validateVerticalAddSub(page, st, expected);
+      } else if (st.kind === 'vertical_mul') {
+        report = validateVerticalMul(page, st, expected);
+      } else if (st.kind === 'division_chave') {
+        report = validateDivisionChave(page, st, expected);
+      } else {
+        report = validateInlineFallback(page, expected);
+      }
+
+      // If an error is inside a currently hidden MMC table, auto-open MMC so the student sees the marked cells!
+      const hasMmcError = Array.from(report.wrongBodyIds).some(id => id.startsWith('mmc-'));
+      if (hasMmcError && !page.mmcOpen) {
+        page.mmcOpen = true;
+      }
+
+      page.cellMarks = {};
+
+      // CASE 1: Final Result is WRONG (or empty/incomplete)
+      if (!report.resultOk) {
+        report.wrongResultIds.forEach(id => { page.cellMarks[id] = 'err-vivid'; });
+        report.wrongBodyIds.forEach(id => { page.cellMarks[id] = 'err-vivid'; });
+
+        const msg = report.resultEmpty
+          ? 'The result is missing — write your result and check the red fields.'
+          : 'The result is wrong — check the numbers marked in red.';
+
+        page.feedbackState = { tier: 1, text: msg };
+        renderPage();
+        return;
+      }
+
+      // CASE 2: Final Result is RIGHT, BUT one or more Working Steps / MMC cells are wrong
+      if (report.wrongBodyIds.size > 0) {
+        report.rightResultIds.forEach(id => { page.cellMarks[id] = 'ok-result'; });
+        report.wrongBodyIds.forEach(id => { page.cellMarks[id] = 'err-soft'; });
+
+        const msg = 'The result is right, but check the highlighted numbers in your working steps.';
+        page.feedbackState = { tier: 2, text: msg };
+        renderPage();
+        return;
+      }
+
+      // CASE 3: EVERYTHING IS RIGHT (Final Result is right AND zero errors in working steps)
+      page.solved = true;
+      report.rightResultIds.forEach(id => { page.cellMarks[id] = 'ok-result'; });
+      const msg = 'Everything is right! Well done! ✓';
+      page.feedbackState = { tier: 3, text: msg };
+      renderPage();
+    }
+
+    document.getElementById('checkBtn').addEventListener('click', validateProblemAndWorking);
+    document.getElementById('topCheckBtn').addEventListener('click', validateProblemAndWorking);
+
+    /**********************************************************************
+     * 10. NAVIGATION, RESET (✕), & PLAIN-TEXT PROBLEM LOADER / WHATSAPP
+     **********************************************************************/
+    function navigateTo(index) {
+      if (index < 0 || index >= state.problems.length) return;
+      state.currentIndex = index;
+      state.activeSpotId = null;
+      renderPage();
+      document.getElementById('workspaceScroll').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleNextProblem() {
+      if (state.currentIndex < state.problems.length - 1) {
+        navigateTo(state.currentIndex + 1);
+      } else {
+        const solvedTotal = Object.values(state.pages).filter(p => p.solved).length;
+        const allDone = solvedTotal === state.problems.length;
+        applyFeedbackBanner(
+          allDone ? 3 : 2,
+          allDone
+            ? `All ${state.problems.length} problems completely right! ✓`
+            : `${solvedTotal} of ${state.problems.length} problems completely solved.`
+        );
+      }
+    }
+
+    prevBtn.addEventListener('click', () => navigateTo(state.currentIndex - 1));
+    footerPrevBtn.addEventListener('click', () => navigateTo(state.currentIndex - 1));
+    document.getElementById('nextBtn').addEventListener('click', handleNextProblem);
+    document.getElementById('footerNextBtn').addEventListener('click', handleNextProblem);
+
+    // Top `✕` button clears current problem's entries cleanly
+    document.getElementById('topResetBtn').addEventListener('click', () => {
+      state.pages[state.currentIndex] = createInitialPageState(state.problems[state.currentIndex]);
+      state.activeSpotId = null;
+      renderPage();
+    });
+
+    const sheetOverlay = document.getElementById('sheetOverlay');
+    const problemsInput = document.getElementById('problemsInput');
+    const sheetNotice = document.getElementById('sheetNotice');
+
+    function openSheet() {
+      problemsInput.value = state.problems.join('\n');
+      sheetNotice.classList.add('hidden');
+      sheetOverlay.classList.remove('hidden');
+    }
+
+    function closeSheet() {
+      sheetOverlay.classList.add('hidden');
+    }
+
+    document.getElementById('openProblemsBtn').addEventListener('click', openSheet);
+    document.getElementById('closeSheetBtn').addEventListener('click', closeSheet);
+
+    sheetOverlay.addEventListener('click', (e) => {
+      if (e.target === sheetOverlay) closeSheet();
+    });
+
+    function showSheetNotice(msg, isError = false) {
+      sheetNotice.textContent = msg;
+      sheetNotice.className = `text-base font-bold px-2.5 py-1 rounded-xl ${
+        isError ? 'text-rose-800 bg-rose-500/10' : 'text-emerald-800 bg-emerald-500/15'
+      }`;
+      sheetNotice.classList.remove('hidden');
+    }
+
+    function parseTextareaLines() {
+      const lines = problemsInput.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (!lines.length) {
+        showSheetNotice('Write at least 1 math problem.', true);
+        return null;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        try {
+          evaluateExpression(lines[i]);
+        } catch {
+          showSheetNotice(`Line ${i + 1} ("${lines[i]}"): check numbers or symbols.`, true);
+          return null;
+        }
+      }
+      return lines;
+    }
+
+    function buildWhatsappUrlWithProblems(lines) {
+      const base = window.location.href.split('?')[0].split('#')[0];
+      return `${base}?p=${encodeURIComponent(lines.join('\n'))}`;
+    }
+
+    document.getElementById('loadProblemsBtn').addEventListener('click', () => {
+      const lines = parseTextareaLines();
+      if (!lines) return;
+
+      state.problems = lines;
+      state.pages = {};
+      state.currentIndex = 0;
+      state.activeSpotId = null;
+
+      try {
+        window.history.replaceState({}, '', `${window.location.pathname}?p=${encodeURIComponent(lines.join('\n'))}`);
+      } catch {
+        // Safe ignore inside sandboxed preview frames
+      }
+
+      closeSheet();
+      renderPage();
+    });
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {}
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById('copyLinkBtn').addEventListener('click', () => {
+      const lines = parseTextareaLines();
+      if (!lines) return;
+      const link = buildWhatsappUrlWithProblems(lines);
+      copyTextToClipboard(link);
+      showSheetNotice('Link copied! Ready to paste on WhatsApp ✓', false);
+    });
+
+    document.getElementById('shareWhatsappBtn').addEventListener('click', () => {
+      const lines = parseTextareaLines();
+      if (!lines) return;
+      const link = buildWhatsappUrlWithProblems(lines);
+      const wa = `https://wa.me/?text=${encodeURIComponent('Solve these math problems in your notebook:\n' + link)}`;
+      window.open(wa, '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('eraseCurrentBtn').addEventListener('click', () => {
+      state.pages[state.currentIndex] = createInitialPageState(state.problems[state.currentIndex]);
+      state.activeSpotId = null;
+      closeSheet();
+      renderPage();
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      state.pages = {};
+      state.currentIndex = 0;
+      state.activeSpotId = null;
+      closeSheet();
+      renderPage();
+    });
+
+    // Launch directly onto Problem 1
+    window.addEventListener('DOMContentLoaded', renderPage);
+  </script>
+</body>
+</html>
